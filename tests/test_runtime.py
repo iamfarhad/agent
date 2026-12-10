@@ -527,7 +527,7 @@ def test_source_templates_and_relative_document_links():
         names.add(match[1])
         assert not re.search(r'(?m)^\s*```!|!`', content), p
         assert content.count('\n---\n') == 1, p
-    docs = [*root.glob('*.md'), *(root / 'docs').glob('*.md'), *(root / 'prompts').glob('*.md'), root / 'templates/README.md', *skills, *(root / 'templates/skills').glob('*/references/*.md')]
+    docs = [*root.glob('*.md'), *(root / 'docs').glob('*.md'), *(root / 'prompts').rglob('*.md'), root / 'templates/README.md', *skills, *(root / 'templates/skills').glob('*/references/*.md')]
     for p in docs:
         for link in re.findall(r'\]\(([^)\s]+)\)', p.read_text(encoding='utf-8')):
             if re.match(r'^[a-zA-Z][a-zA-Z0-9+.-]*:|^#', link):

@@ -1,5 +1,12 @@
 # Changelog
 
+## V5.1.2 — Reusable workflows and local interfaces
+
+- Add reusable greenfield, existing project, installation approval, new feature, redesign, bugfix, review and real qualification entry prompts. Detect truly empty unborn worktrees conservatively and allow explicit workflow selection. Daily modes load only the relevant workflow, not the full bootstrap.
+- Add `--prompt-only` for Desktop and official Cursor/VS Code Claude Code panels without requiring the standalone CLI; it emits a scoped launch instruction, not a permission grant or automatic install. Document the actual target, worktree, engine, MCP, operator runtime and independent acceptance checks.
+- Install workflow documents and compact routing with the project-specific team during reviewed local setup; include them in the manifest. Runtime logic and contract schema unchanged; package/framework version advanced to keep manifest compatibility explicit.
+- Expand launcher regression checks and workflow/document inventory validation. Actual GUI and model integration still need live verification.
+
 ## V5.1.1 — Full repository regression review
 
 - Recheck completed prerequisite and blocking handoff attestations, fresh sources, technical decisions, authority and current review before dependent mutation. Keep the final exact-candidate gate; unrelated downstream changes do not by themselves invalidate historical prerequisite attestations.

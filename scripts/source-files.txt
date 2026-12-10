@@ -1,6 +1,7 @@
 docs/ARCHITECTURE.md
 docs/DESIGN.md
 docs/INSTALL.md
+docs/INTERFACES.md
 docs/REVIEW-5.1.1.md
 docs/RUNTIME.md
 docs/USAGE.md
@@ -10,6 +11,15 @@ prompts/AI-Agent-Team-Framework-v5.md
 prompts/evaluations.md
 prompts/expertise.md
 prompts/profiles.md
+prompts/workflows/README.md
+prompts/workflows/bugfix.md
+prompts/workflows/evaluate.md
+prompts/workflows/existing.md
+prompts/workflows/feature.md
+prompts/workflows/greenfield.md
+prompts/workflows/install-approval.md
+prompts/workflows/redesign.md
+prompts/workflows/review.md
 runtime/adapters.py
 runtime/agentctl.py
 runtime/contracts.py

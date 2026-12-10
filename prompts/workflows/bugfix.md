@@ -1,0 +1,5 @@
+# Bug fix — reproduce, repair, regress
+
+Act as main orchestrator of the installed team; verify the routing, relevant policy, actual tools and scoped project evidence. Request reproduction details only if necessary. Preserve user changes. Reproduce in a safe fixture; identify root cause, affected paths, severity, boundary/failure/concurrency cases and an objective regression assertion. Do not expose production data or blindly retry uncertain external effects.
+
+Use Engineering Lead and minimum implementation specialists; route material architecture/data/design/product changes to their respective owners. Routine implementation within approved contracts needs no repeated design exercise. Compare simple fixes, testability and compatibility; propose scoped work and wait for approval. Implement the smallest clear solution without weakening checks or hiding errors. Run the new regression and relevant existing tests; compare performance if materially affected. Independently review exact candidate and report actual before/after results, limitations and residual risks. Stop before unapproved integration, deployment or external actions.

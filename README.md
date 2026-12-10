@@ -1,8 +1,8 @@
-# AI Agent Team Framework — V5.1.1
+# AI Agent Team Framework — V5.1.2
 
 A project-agnostic framework for building a senior/principal-caliber Claude Code team, now with an executable **local control plane**. It discovers the target stack, business, policies, tools and skill gaps before generating project-specific specialists. Strong reasoning and rich authorized tools remain available: minimize duplicate context, needless calls and avoidable code, not model intelligence.
 
-[فارسی](README.fa.md) · [Install](docs/INSTALL.md) · [Runtime](docs/RUNTIME.md) · [Design/Figma](docs/DESIGN.md) · [System Design/DBA](docs/ARCHITECTURE.md) · [Usage](docs/USAGE.md) · [V5 specification](prompts/AI-Agent-Team-Framework-v5.md) · [5.1.1 review](docs/REVIEW-5.1.1.md)
+[فارسی](README.fa.md) · [Install](docs/INSTALL.md) · [Runtime](docs/RUNTIME.md) · [Design/Figma](docs/DESIGN.md) · [System Design/DBA](docs/ARCHITECTURE.md) · [Usage](docs/USAGE.md) · [Desktop/Cursor/VS Code](docs/INTERFACES.md) · [Workflows](prompts/workflows/README.md) · [V5 specification](prompts/AI-Agent-Team-Framework-v5.md) · [5.1.1 review](docs/REVIEW-5.1.1.md)
 
 > The repository ships tested controller code, typed contracts, templates and a bootstrap launcher. It does not ship a prequalified live team, universal sandbox, or a zero-configuration autonomous executor. Actual Claude Code, MCP, permission, specialist and cost evaluations must run in each target before readiness is declared. Observe mode records, not enforces. Governed hooks require Claude Code 2.1.332+ with verified runtime support and trusted external state. Strong isolation is required for adversarial workloads.
 
@@ -26,6 +26,24 @@ bash scripts/bootstrap.sh --profile auto "$PROJECT"
 
 The launcher starts an interactive read-only planning session. Approve a reviewed local plan first. Create keys/policy and trusted state as an operator per [runtime guide](docs/RUNTIME.md). Verify real agent and skill evaluations; start with observe hooks, then enable governed controls only after compatibility and negative probes. Remote integration, external publication/spend and production changes require separate authorization. The controller never pushes or approves on its own. [Manual/Windows setup](docs/INSTALL.md) is available.
 
+## Start a new product or run a daily workflow
+
+```bash
+# New project (use an empty directory or intentionally start a new product).
+mkdir -p "$HOME/Projects/my-product"
+git -C "$HOME/Projects/my-product" init
+bash scripts/bootstrap.sh --workflow greenfield --profile auto "$HOME/Projects/my-product"
+
+# Already installed team; no profile or full bootstrap needed.
+bash scripts/bootstrap.sh --workflow feature "$PROJECT"
+bash scripts/bootstrap.sh --workflow evaluate "$PROJECT"
+
+# Start planning in Claude Desktop or the official Cursor/VS Code extension.
+bash scripts/bootstrap.sh --prompt-only --profile auto "$PROJECT"
+```
+
+Auto detects a genuinely empty unborn Git worktree conservatively; explicitly use `greenfield` for an intentional new product with existing files. The [workflow catalog](prompts/workflows/README.md) covers greenfield, existing-project installation, approval, features, redesigns, bug fixes, independent review and actual evaluation. Install the team once per target checkout and use its project-local routing across local Claude Code interfaces. See [GUI setup and verification](docs/INTERFACES.md), including worktree and runtime limitations. No GUI integration or live evaluation is claimed by the launcher tests.
+
 ## What V5 adds
 
 | Layer | Implemented foundation |
@@ -46,7 +64,7 @@ Role and skill discovery stays adaptive. Profiles: `auto`, `core`, `full`, `fint
 
 - `runtime/`: installable Python package, `agentctl` CLI, controller, contracts, provider adapter.
 - `templates/`: [adaptive role and skill catalog](templates/README.md) to adapt after discovery (not global installs).
-- `prompts/`: V5 bootstrap and companion profiles, expertise and evaluations. Prior releases are historical.
+- `prompts/`: V5 bootstrap, reusable workflow prompts and companion profiles, expertise and evaluations. Prior releases are historical.
 - `examples/`: policy template and generated JSON Schema. Example public keys are deliberately invalid placeholders until replaced by trusted operator keys.
 - `tests/`, `scripts/`: local deterministic regression tests, complete bootstrap dependency inventory and launcher. No actual model call in offline source tests.
 - `.github/workflows/ci.yml`: offline regression checks on Linux and macOS (hosted run results are separate from local evidence).
