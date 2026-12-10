@@ -1,83 +1,80 @@
-# CardWing AI Agent Team — V3
+# AI Agent Team Framework — V4
 
-A project-scoped blueprint for a professional, evidence-driven AI product, growth and engineering team in Claude Code. The ten specialist roles collaborate through a single orchestrator, with strict design approval, financial correctness, independent review, progressive context loading and risk-based model selection.
+A project-agnostic, technology-agnostic blueprint for building a lean, senior-level Claude Code team for software, product, business, design and growth. Discover the real project first; generate only the agents and skills needed. Every role and skill must meet a measurable senior expertise standard, including verified current knowledge at execution time, not invented future training data.
 
-**[راهنمای فارسی نصب و استفاده](README.fa.md)** · **[Master prompt](prompts/CardWing-Claude-Code-Agent-Team-v3.md)** · **[Installation guide](docs/INSTALL.md)** · **[Usage and maintenance](docs/USAGE.md)**
+**[راهنمای فارسی](README.fa.md)** · **[Master specification](prompts/AI-Agent-Team-Framework-v4.md)** · **[Profiles](prompts/profiles.md)** · **[Expertise and freshness](prompts/expertise.md)** · **[Installation](docs/INSTALL.md)** · **[Usage](docs/USAGE.md)**
 
-> This repository distributes the one-time **bootstrap specification and a safe launcher**, not a pre-generated Claude Code plugin or ten generic agent files. Claude Code creates and evaluates project-specific agents and skills inside the real CardWing repository after inspecting its code, rules and installed runtime. Do not install the master prompt as global memory. The blueprint is published; the resulting team must still pass live project-specific evaluations before it is ready.
+> This is a one-time bootstrap/upgrade specification and safe launcher, not a pre-generated plugin or a collection of generic agents. Claude creates and evaluates project-scoped agents and skills inside the actual target project. The installed team is ready only when real evaluations pass. No guaranteed model knowledge cutoff, cost savings or product production readiness is claimed.
 
 ## Quick start (macOS, Linux, WSL)
 
-Install [Claude Code](https://code.claude.com/docs/en/setup) using Anthropic's supported installer or package manager, and sign in with an eligible Claude account or configured API access. Make sure Git is available.
+Install [Claude Code](https://code.claude.com/docs/en/setup) using Anthropic's supported setup and authenticate through your authorized account/API. Git and Bash are required for the launcher.
 
 ```bash
-claude --version
-git --version
+git clone https://github.com/iamfarhad/agent.git "$HOME/agent-framework"
+PROJECT="$HOME/path/to/your/project"  # Change this to your real project.
 
-# Clone the blueprint outside your existing CardWing working tree.
-git clone https://github.com/iamfarhad/agent.git "$HOME/cardwing-agent-bootstrap"
-
-# Set this to the actual existing CardWing repository on your machine.
-CARDWING="$HOME/Documents/cardwing"
-
-# Check local prerequisites, without opening a session.
-bash "$HOME/cardwing-agent-bootstrap/scripts/bootstrap.sh" --check "$CARDWING"
-
-# Start an interactive Claude Code planning session.
-bash "$HOME/cardwing-agent-bootstrap/scripts/bootstrap.sh" "$CARDWING"
+bash "$HOME/agent-framework/scripts/bootstrap.sh" --check "$PROJECT"
+bash "$HOME/agent-framework/scripts/bootstrap.sh" "$PROJECT"
 ```
 
-1. Review the workspace trust and permission prompts. Claude reads the complete V3 specification and audits your real project in Plan Mode.
-2. Review and approve the implementation plan. Require the exact scope, existing-file migration, role and permission matrix, skills, approvals, and evaluation strategy.
-3. Approve only the intended local implementation and safe evaluations. Remote actions, live systems, and pushing or updating main need separate authorization.
-4. Open a new Claude Code session from the target project root after installation. Run the runtime checks and actual smoke evaluations in the [installation guide](docs/INSTALL.md).
+Choose a profile explicitly if useful:
 
-For Windows, IDEs, or a manual setup without the launcher, use the [complete installation guide](docs/INSTALL.md).
+```bash
+bash "$HOME/agent-framework/scripts/bootstrap.sh" --profile saas,growth,fintech "$PROJECT"
+```
 
-## Team architecture
+Review the read-only discovery and proposed plan; authorize local generation and real safe evaluations only after reviewing scope and permissions. Remote integration, publication, production and spend require separate authorization. After generation reopen Claude Code at the target root and verify actual agents and skills. See [installation](docs/INSTALL.md), including Windows, non-Git/manual and IDE/Desktop paths.
+
+## Profiles
+
+| Profile | Purpose |
+| --- | --- |
+| auto (default) | Adaptive project discovery |
+| core | Requirements, engineering, independent review; controlled design if UI |
+| full | Comprehensive relevant product, business, design, growth and engineering |
+| fintech | Financial correctness, commercial risk, reconciliation and security |
+| growth | Marketing, content, SEO, social, experiments |
+| enterprise | Architecture, platform, QA, security and operations as needed |
+| ecommerce | Catalog, commerce, checkout, inventory, fulfillment, conversion |
+| saas | Subscription/tenant/product growth, activation and retention |
+| mobile | Native/cross-platform design, lifecycle, accessibility, delivery |
+| library | Maintainer, public API, packaging, documentation, compatibility |
+
+Profiles are composable hints, not permission grants or fixed teams. Every applicable risk has an accountable owner. The [profile catalog](prompts/profiles.md) explains conditional capabilities and safety requirements.
+
+## Architecture
 
 ```mermaid
 flowchart TD
-    Owner[Owner] --> Main[Main Claude Code orchestrator]
-    Main --> PM[Product Manager]
-    Main --> BD[Business Development Lead]
-    Main --> Design[Design Lead]
-    Main --> Marketing[Marketing Manager]
-    Marketing -. functional authority .-> Content[Content Lead]
-    Marketing -. functional authority .-> SEO[SEO Lead]
-    Marketing -. functional authority .-> Social[Social Media Lead]
-    Main --> Content
-    Main --> SEO
-    Main --> Social
-    Main --> Backend[Backend Lead]
-    Main --> Frontend[Frontend Lead]
-    Main --> Review[Independent Code Reviewer]
+    Owner[Owner / authorized decision makers] --> Parent[Main Claude Code orchestrator]
+    Parent --> Discovery[Project and capability discovery]
+    Discovery --> Team[Selected project-scoped specialists]
+    Team --> Product[Product and business]
+    Team --> Design[Design and UX]
+    Team --> Growth[Marketing, content, SEO, social]
+    Team --> Eng[Engineering and optional QA / platform / security]
+    Team --> Review[Independent reviewer]
+    Team --> Skills[On-demand skills and current evidence]
+    Review --> Gate[Exact candidate quality and approval gate]
+    Parent --> Gate
 ```
 
-The parent is the only execution orchestrator; the marketing manager provides functional direction, not recursive agent spawning. Roles are invoked only when needed. The frontend implements approved design, copy and behavior; it never invents or changes them independently. A design change is routed through the Design Lead, with additional product, content, business or technical approval as applicable. Independent review and exact-candidate verification are required before landing.
+Functional leadership is not recursive execution. Every role has domain authority and senior-level discovery, decision and verification. Frontend/mobile/full-stack implement approved UI only; even a one-button redesign requires Design Lead and relevant domain approvals. Independent reviewer is read-only. User-facing design rules apply to all profiles with a UI.
 
-| Capability | Owner |
-| --- | --- |
-| Product discovery, PRD, roadmap, product decisions | Product Manager |
-| Competitors, providers, unit economics and commercial analysis | Business Development Lead |
-| UI/UX research, design system, Figma and design conformance | Design Lead |
-| Growth strategy, positioning, acquisition and retention | Marketing Manager |
-| Approved Persian copy, brand voice and claims | Content Lead |
-| Search intent, technical SEO and organic growth | SEO Lead |
-| Social strategy, editorial calendars and draft content | Social Media Lead |
-| Laravel architecture and financial correctness | Backend Lead |
-| Next.js implementation, performance and approved UI | Frontend Lead |
-| Evidence-based independent review and gate findings | Code Reviewer |
-
-The blueprint specifies **15 skill capabilities**, with existing equivalent skills reused instead of duplicated. See section 4 of the [master prompt](prompts/CardWing-Claude-Code-Agent-Team-v3.md).
+Knowledge freshness: check actual versions, authoritative sources and applicability at execution time; 2027 and later are supported through controlled revalidation, not a fabricated future cutoff. Evaluate each agent and skill on real cases, adverse conditions and current-version accuracy. Review upgrades; do not automatically install unverified skills, change models, or relax controls.
 
 ## Repository layout
 
 ```text
 README.md
 README.fa.md
+CHANGELOG.md
 prompts/
-  CardWing-Claude-Code-Agent-Team-v3.md
+  AI-Agent-Team-Framework-v4.md
+  profiles.md
+  expertise.md
+  evaluations.md
 docs/
   INSTALL.md
   USAGE.md
@@ -86,14 +83,6 @@ scripts/
   test-bootstrap.sh
 ```
 
-## Verification status
+Run the offline launcher smoke tests: `bash scripts/test-bootstrap.sh`. These use a mocked Claude CLI, not a live model or proof of specialist quality. The real runtime, MCP, permission enforcement, current knowledge and evaluations are verified in the target. See [evaluation requirements](prompts/evaluations.md).
 
-- The launcher has offline smoke tests with a mocked Claude CLI and temporary Git repositories. Run `bash scripts/test-bootstrap.sh` to repeat them.
-- Full Claude Code runtime compatibility, model access, MCP, role/skill behavior, permission enforcement, project CI and cost measurements must be verified by the bootstrap in the target repository. No production-readiness or cost-saving result is claimed here.
-- This is a CardWing-specific blueprint. For another project, adapt and review the product rules, stack, authority matrix, policies and repository paths before running it.
-
-## Security and cost
-
-Do not use permission bypass, broad MCP credentials, production data, or unattended live actions. Keep project definitions versioned, but never commit credentials, private transcripts or local settings. Sonnet is the initial default for the specialists; stronger models are reserved for risk and complexity, subject to availability and measured results. Full usage, including retries, tools, review and parent orchestration, matters more than a single agent's token count.
-
-Official documentation: [Claude Code](https://code.claude.com/docs/en/overview), [subagents](https://code.claude.com/docs/en/sub-agents), [skills](https://code.claude.com/docs/en/skills), [permissions](https://code.claude.com/docs/en/permissions), [CLI reference](https://code.claude.com/docs/en/cli-reference).
+Official references: [Claude Code setup](https://code.claude.com/docs/en/setup), [subagents](https://code.claude.com/docs/en/sub-agents), [skills](https://code.claude.com/docs/en/skills), [CLI](https://code.claude.com/docs/en/cli-reference), [permissions](https://code.claude.com/docs/en/permissions).

@@ -1,26 +1,28 @@
-# تیم هوشمند توسعه، محصول و رشد CardWing — نسخه V3
+# فریم‌ورک تیم حرفه‌ای Agent و Skill — نسخه V4
 
-[English README](README.md) | [پرامپت کامل](prompts/CardWing-Claude-Code-Agent-Team-v3.md) | [راهنمای کامل انگلیسی](docs/INSTALL.md) | [راهنمای استفاده و نگهداری](docs/USAGE.md)
+[English README](README.md) | [پرامپت اصلی](prompts/AI-Agent-Team-Framework-v4.md) | [پروفایل‌ها](prompts/profiles.md) | [استاندارد تخصص و دانش به‌روز](prompts/expertise.md) | [نصب کامل](docs/INSTALL.md)
 
-این ریپو مشخصات کامل یک تیم ۱۰ ایجنتی با ۱۵ قابلیت تخصصی Skill را ارائه می‌دهد. طراحی و تصمیمات محصول، تحلیل کسب‌وکار، مارکتینگ، محتوا، سئو، شبکه‌های اجتماعی، بک‌اند، فرانت‌اند و بازبینی مستقل، تحت هماهنگی جلسه اصلی Claude Code انجام می‌شوند.
+این فریم‌ورک مستقل از پروژه، زبان برنامه‌نویسی و حوزه کسب‌وکار است. Claude Code ابتدا پروژه واقعی را بررسی می‌کند و متناسب با نیاز آن، ایجنت‌ها و Skillهای حرفه‌ای می‌سازد. قرار نیست برای هر پروژه همه نقش‌ها نصب شوند یا برای هر تسک تمام ایجنت‌ها فعال شوند.
 
-**نکته مهم:** این ریپو یک پرامپت راه‌اندازی و اسکریپت Launcher است، نه یک پلاگین آماده یا مجموعه ایجنت‌های عمومی نصب‌شده. Claude Code باید ایجنت‌ها و Skillهای پروژه را پس از بررسی واقعی CardWing بسازد، تست کند و فقط پس از اعتبارسنجی تحویل دهد. پرامپت اصلی را در CLAUDE.md یا حافظه سراسری کپی نکنید.
+تمام نقش‌ها و Skillها باید استاندارد تخصصی سطح Lead/Principal، تفکر سیستمی، تحلیل ریسک، تصمیم‌گیری مبتنی بر شواهد، کنترل کیفیت و مدیریت هزینه را داشته باشند. دانش به‌روز باید از منابع معتبر در تاریخ واقعی اجرا، از جمله سال ۲۰۲۷ و بعد از آن، تأیید شود؛ پرامپت به‌تنهایی دانش آینده یا تضمین تخصص ایجاد نمی‌کند. ارزیابی عملی الزامی است.
 
-## ۱. نصب Claude Code
+**این ریپو یک پرامپت راه‌اندازی و Launcher است، نه پلاگین آماده یا تیم از قبل نصب‌شده.** تیم اختصاصی در پروژه مقصد ساخته و ارزیابی می‌شود.
 
-در مک، لینوکس یا WSL، یکی از روش‌های رسمی نصب را انتخاب کنید. ابتدا [مستندات رسمی نصب](https://code.claude.com/docs/en/setup) را بررسی کنید.
+## نصب Claude Code
+
+روش مناسب را از [مستندات رسمی](https://code.claude.com/docs/en/setup) انتخاب کنید. در مک، لینوکس و WSL:
 
 ```bash
 curl -fsSL https://claude.ai/install.sh | bash
 ```
 
-یا در مک با Homebrew:
+یا در مک:
 
 ```bash
 brew install --cask claude-code
 ```
 
-در Windows PowerShell می‌توانید از روش رسمی زیر استفاده کنید:
+در Windows PowerShell:
 
 ```powershell
 irm https://claude.ai/install.ps1 | iex
@@ -32,137 +34,104 @@ irm https://claude.ai/install.ps1 | iex
 winget install Anthropic.ClaudeCode
 ```
 
-پس از نصب، ترمینال جدید باز کنید:
+ابتدا منبع و روش نصب رسمی را بررسی کنید. بعد از نصب ترمینال جدید باز کنید، Git و Claude Code را بررسی کنید و با حساب مجاز وارد شوید.
 
 ```bash
-claude --version
 git --version
+claude --version
 ```
 
-با حساب Claude مجاز خود وارد شوید یا از تنظیمات API مورد تأیید خودتان استفاده کنید. هزینه مصرف مدل بر عهده حساب متصل است. هیچ توکن یا کلید محرمانه‌ای را داخل پرامپت یا Git ذخیره نکنید.
-
-## ۲. دریافت ریپو و راه‌اندازی (مک، لینوکس و WSL)
-
-این ریپو باید جدا از پروژه واقعی CardWing کلون شود. مسیر CARDWING را به مسیر واقعی پروژه خود تغییر دهید.
+## نصب سریع در پروژه (مک، لینوکس، WSL)
 
 ```bash
-git clone https://github.com/iamfarhad/agent.git "$HOME/cardwing-agent-bootstrap"
+git clone https://github.com/iamfarhad/agent.git ~/agent-framework
 
-CARDWING="$HOME/Documents/cardwing"
+PROJECT="$HOME/path/to/your/project"
 
-bash "$HOME/cardwing-agent-bootstrap/scripts/bootstrap.sh" --check "$CARDWING"
-bash "$HOME/cardwing-agent-bootstrap/scripts/bootstrap.sh" "$CARDWING"
+bash ~/agent-framework/scripts/bootstrap.sh --check "$PROJECT"
+bash ~/agent-framework/scripts/bootstrap.sh "$PROJECT"
 ```
 
-دستور اولِ اسکریپت پیش‌نیازها را بررسی می‌کند. دستور دوم، Claude Code را در ریشه پروژه واقعی و در حالت Plan Mode اجرا می‌کند. این اسکریپت خودش فایل‌های پروژه را تغییر نمی‌دهد، MCP نصب نمی‌کند و Push انجام نمی‌دهد.
+مسیر PROJECT را به مسیر واقعی پروژه خود تغییر دهید. ریپوی فریم‌ورک باید خارج از پروژه مقصد باشد. پروژه Git جدید بدون کامیت یا remote نیز قابل بررسی است. اسکریپت فقط پیش‌نیازها را بررسی و Claude Code را در Plan Mode باز می‌کند؛ خودش فایل پروژه، دسترسی‌ها یا Git را تغییر نمی‌دهد.
 
-## ۳. تأیید برنامه و نصب واقعی
+## انتخاب پروفایل
 
-Claude باید کل پرامپت V3 را بخواند و ابتدا نسخه خودش، ساختار پروژه، قوانین، ایجنت‌ها و Skillهای موجود، ابزارهای MCP، سطح دسترسی‌ها و روش ارزیابی را بررسی کند. اگر پروژه اشتباه است یا اطلاعات ضروری وجود ندارد، ادامه کار باید متوقف شود.
+| پروفایل | کاربرد |
+| --- | --- |
+| auto | تشخیص خودکار نیاز پروژه (پیش‌فرض) |
+| core | تیم اصلی محصول/توسعه/Review |
+| full | تیم کامل متناسب با نیاز واقعی |
+| fintech | عملیات مالی، ریسک، امنیت و مدل اقتصادی |
+| growth | مارکتینگ، محتوا، سئو و شبکه اجتماعی |
+| enterprise | معماری سازمانی، DevOps، QA و امنیت |
+| ecommerce | فروشگاه، خرید، پرداخت، موجودی و نرخ تبدیل |
+| saas | اشتراک، Tenant، فعال‌سازی و نگهداشت |
+| mobile | توسعه و طراحی موبایل |
+| library | کتابخانه، API، سازگاری و مستندات |
 
-پس از بررسی برنامه، فقط اگر موافق هستید، این دستور را به Claude بدهید:
+```bash
+bash ~/agent-framework/scripts/bootstrap.sh --profile saas,growth,fintech "$PROJECT"
+```
+
+پروفایل‌ها پیشنهادی و ترکیبی هستند؛ Claude باید تناسب آن‌ها با پروژه را بررسی کند. اگر پروژه UI دارد، مرجع طراحی اجباری است. حتی یک تغییر دکمه، رنگ، متن یا رفتار باید تأیید نقش‌های مربوط را داشته باشد. Frontend/Mobile/Full-stack حق تغییر خودسرانه طراحی ندارد. استفاده مجدد از طرح دقیقاً تأییدشده نیاز به تأیید تکراری ندارد.
+
+## تأیید برنامه و ساخت تیم
+
+پس از Discovery اولیه، برنامه پیشنهادی، نقش‌ها، Skillها، دسترسی‌ها، منابع دانش و آزمون‌ها را بررسی کنید. اگر موافق هستید، دستور زیر را بدهید:
 
 ```text
-Approve the reviewed local bootstrap plan. Implement the V3 agent team and
-skills in this project, preserving existing work, policies and permissions.
-Run actual safe evaluations and report their evidence, failures and limitations.
-Stop before any push, main update, production action, external publication or
-spending. Require separate authorization. Report in Persian.
+Approve the reviewed local V4 bootstrap plan. Implement the selected
+project-scoped agents and skills. Meet the senior expertise and verified
+current-knowledge standard for every agent and skill. Preserve existing
+work and policies. Run actual safe evaluations and report evidence and
+limitations. Stop before any push, protected branch integration, production,
+external publication/contact or spending; ask for separate authorization.
 ```
 
-تغییر فایل‌ها و اجرای تست را متناسب با دسترسی‌های مورد نیاز تأیید کنید. مجوزهای عمومی یا bypass فعال نکنید. اگر تست یا ارزیابی ضروری موفق نبود، نباید وضعیت READY اعلام شود.
+دسترسی‌ها را محدود و تغییرات موردنظر را تأیید کنید. از bypass یا دسترسی نامحدود استفاده نکنید. اگر تست ضروری شکست خورد یا اجرا نشد، تیم READY نیست.
 
-## ۴. نصب دستی در Windows، Cursor، VS Code یا Claude Desktop
+## نصب دستی در Windows، Cursor، VS Code یا Desktop
 
-در حالت دستی، ابتدا فایل پرامپت را از ریپو دریافت کنید و یک جلسه **Claude Code در پروژه واقعی CardWing** باز کنید. فایل کامل را با روش پشتیبانی‌شده در آن محیط در دسترس Claude قرار دهید و حالت برنامه‌ریزی را انتخاب کنید.
-
-نمونه در PowerShell (مسیرها را مطابق سیستم تنظیم کنید):
+در PowerShell:
 
 ```powershell
-git clone https://github.com/iamfarhad/agent.git "$HOME\cardwing-agent-bootstrap"
-Set-Location "$HOME\Documents\cardwing"
-claude --permission-mode plan --add-dir "$HOME\cardwing-agent-bootstrap\prompts"
+git clone https://github.com/iamfarhad/agent.git "$HOME\agent-framework"
+Set-Location "$HOME\path\to\your\project"
+claude --permission-mode plan --add-dir "$HOME\agent-framework\prompts"
 ```
 
-در جلسه Claude بنویسید:
+مسیرها را تنظیم کنید. در Claude Code درخواست کنید هر چهار فایل AI-Agent-Team-Framework-v4.md، profiles.md، expertise.md و evaluations.md را کامل بخواند، پروژه را بررسی و برنامه نصب ارائه کند؛ قبل از تأیید شما فایل‌ها را تغییر ندهد. در IDE از CLI یا افزونه رسمی Claude Code استفاده کنید. در Desktop از جلسه محلی Code با دسترسی واقعی پروژه استفاده کنید؛ چت عادی یا Cloud الزاماً دسترسی به فایل، MCP و CI محلی ندارد. برای پروژه غیر Git از روش دستی با برنامه local-only استفاده کنید.
 
-```text
-Read the entire CardWing-Claude-Code-Agent-Team-v3.md from the selected
-source file. Treat it as a one-time bootstrap specification. Audit the current
-CardWing project and Claude Code compatibility first, then propose a safe local
-implementation and evaluation plan. Wait for my approval before making
-changes. Ask for separate authorization before any push or main update.
-Report in Persian.
-```
-
-در Cursor یا VS Code می‌توانید از افزونه رسمی Claude Code و Terminal استفاده کنید. در Desktop از جلسه محلی Code با دسترسی به پروژه استفاده کنید؛ چت معمولی Claude و جلسه ابری لزوماً به فایل‌ها، MCP و CI محلی دسترسی ندارند.
-
-## ۵. تنظیم MCP
-
-اگر Figwright/Figma یا ابزارهای تحقیق و آنالیتیکس از قبل نصب شده‌اند، از همان تنظیمات مجاز استفاده کنید. این ریپو هیچ آدرس MCP واقعی، رمز یا کلیدی ندارد.
+## MCP و منابع دانش
 
 ```bash
 claude mcp list
 ```
 
-داخل Claude از `/mcp` برای بررسی اتصال و `/doctor` برای بررسی تنظیمات استفاده کنید. در صورت نیاز به نصب MCP جدید، آدرس و روش احراز هویت معتبر را از ارائه‌دهنده دریافت کنید. [راهنمای رسمی MCP](https://code.claude.com/docs/en/mcp). دسترسی را محدود کنید؛ تغییر طراحی یا انتشار، دسترسی مالی و عملیات Production بدون مجوز مستقل انجام نشود.
+داخل Claude از /mcp و /doctor در صورت پشتیبانی نسخه نصب‌شده استفاده کنید. هیچ MCP یا کلید محرمانه‌ای همراه فریم‌ورک نصب نمی‌شود. از تنظیمات معتبر پروژه و [راهنمای رسمی MCP](https://code.claude.com/docs/en/mcp) استفاده کنید. منابع تخصصی و نسخه واقعی ابزار باید در تاریخ اجرا بررسی شوند؛ اگر اطلاعات یا ابزار لازم موجود نیست، Claude باید محدودیت را صریح گزارش دهد. به‌روزرسانی خودکار مدل، نصب Skill خارجی و تغییر مجوز بدون بررسی ممنوع است.
 
-## ۶. نتیجه نصب و بررسی آن
+## بررسی نصب و استفاده
 
-فایل‌های زیر باید در خود پروژه CardWing ایجاد یا به‌روزرسانی شوند:
+ایجنت‌ها در .claude/agents و Skillها در .claude/skills پروژه مقصد ایجاد یا تکمیل می‌شوند. راهنمای مسیریابی، اختیارات، پروفایل، منابع و نتایج واقعی ارزیابی در مستندات پروژه ثبت می‌شوند. جلسه تازه‌ای در ریشه پروژه باز کنید؛ از Claude بخواهید ایجنت‌ها و Skillها را واقعاً فراخوانی کند. صرف وجود فایل کافی نیست.
 
-- `.claude/agents/` — تعریف ۱۰ نقش.
-- `.claude/skills/` — قابلیت‌های تخصصی V3 یا Skillهای معادل موجود.
-- `docs/agents/README.md` — مسیریابی، اختیارات، دسترسی‌ها و نحوه استفاده.
-- `docs/agents/evals.md` — سناریوها و نتایج واقعی ارزیابی.
-- `CLAUDE.md` — بخش کوتاه راهبری بدون تکرار کل پرامپت.
-- اعتبارسنج‌ها، کنترل‌های لازم و تغییرات محدود ignore مطابق پروژه.
-
-پس از ساخت، جلسه تازه‌ای در ریشه CardWing باز کنید و صحت ایجنت‌ها و Skillها را با اجرای واقعی بررسی کنید. صرف وجود فایل یا موفق بودن تست اسکریپت راه‌اندازی، نصب موفق تیم را ثابت نمی‌کند.
-
-```bash
-git status --short
-git diff --stat
-find .claude/agents -name '*.md' -print
-find .claude/skills -name 'SKILL.md' -print
-git ls-files .claude/agents .claude/skills docs/agents
-```
-
-داخل Claude درخواست کنید ایجنت‌ها را واقعاً فراخوانی کند، نه اینکه پاسخ فرضی از طرف آن‌ها بسازد. تست‌های مالی، کنترل تغییر UI، ارزیابی مستقل، دسترسی‌ها و CI پروژه باید مطابق V3 انجام شوند. تا قبل از تأیید جداگانه، Push یا تغییر main انجام نشود.
-
-## ۷. نمونه استفاده روزانه
-
-| درخواست | مسیریابی مورد انتظار |
-| --- | --- |
-| PRD جدید برای صدور کارت | Product Manager + متخصصان موردنیاز |
-| بررسی سودآوری و هزینه تأمین‌کننده | Business Development Lead، با تصمیم نهایی مجاز |
-| اصلاح رنگ یا شکل دکمه | Design Lead، سپس Frontend Lead و بررسی انطباق |
-| تغییر متن خطای مالی | Content Lead و تأیید PM/Backend/Design برحسب اثر |
-| بهبود فنی بدون تغییر UI | Frontend Lead و بررسی مستقل |
-| کمپین جذب مشتری | Marketing Manager + Content/SEO/Social در حد نیاز |
-| باگ پرداخت یا Race Condition | Backend Lead + ارزیابی و Review مستقل |
-
-مثال پرامپت:
+نمونه دستور روزانه:
 
 ```text
-بررسی کن چرا کاربران مرحله تأیید خرید را رها می‌کنند. مدیر محصول و طراحی
-و رشد را متناسب با نیاز درگیر کن. ابتدا Discovery مبتنی بر شواهد انجام بده.
-طرح و متن پیشنهادی را بدون تغییر خودسرانه فرانت و بدون انتشار آماده کن.
-اثر مالی و معیار سنجش را مشخص کن و تغییرات نیازمند تأیید را گزارش بده.
+برای این قابلیت ابتدا Discovery انجام بده و منابع معتبر و نسخه‌های واقعی
+پروژه را بررسی کن. مدیر محصول PRD و معیار پذیرش را کامل کند. در صورت
+نیاز نقش‌های طراحی و کسب‌وکار را درگیر کن. هیچ تغییر طراحی خارج از
+تأیید نقش مسئول انجام نشود. پس از پیاده‌سازی تست واقعی و Review مستقل
+انجام بده و شواهد و محدودیت‌ها را گزارش کن.
 ```
 
-نیازی به اجرای هر ۱۰ ایجنت برای یک کار ساده نیست. جلسه اصلی وظیفه دارد کمترین تعداد نقش لازم را درگیر کند و Skillهای مرتبط را در زمان نیاز بارگذاری کند. طراحی، محتوا و رفتار تأییدنشده نباید خودسرانه تغییر کند.
+برای تسک ساده تنها نقش‌های لازم فراخوانی شوند. کاهش هزینه باید با اندازه‌گیری واقعی و حفظ کیفیت ثابت شود. برای به‌روزرسانی، تغییرات فریم‌ورک و پروژه را جداگانه بررسی کنید؛ Migration کنترل‌شده اجرا کنید و تست‌های لازم را تکرار کنید. برای Rollback فقط تغییرات نصب‌شده و تأییدشده را برگردانید، نه کل .claude.
 
-## ۸. به‌روزرسانی و بازیابی
-
-برای نسخه جدید، ابتدا تغییرات ریپوی راه‌اندازی را بررسی کنید، سپس روی پروژه واقعی یک Migration کنترل‌شده اجرا کنید. به‌روزرسانی این ریپو به‌صورت خودکار ایجنت‌های نصب‌شده را تغییر نمی‌دهد. برای برگشت، از تغییرات ثبت‌شده خود پروژه و یک Revert بررسی‌شده استفاده کنید؛ پوشه .claude را یکجا حذف نکنید و تنظیمات کاربر یا ابزارهای دیگر را دستکاری نکنید.
-
-تست آفلاین Launcher:
+تست آفلاین Launcher (بدون فراخوانی مدل):
 
 ```bash
-bash "$HOME/cardwing-agent-bootstrap/scripts/test-bootstrap.sh"
+bash ~/agent-framework/scripts/test-bootstrap.sh
 ```
 
-این تست با Claude شبیه‌سازی‌شده انجام می‌شود و مصرف مدل ندارد. صحت مدل‌ها، دسترسی‌ها، MCP، اجرای واقعی ایجنت‌ها، کیفیت طراحی و کاهش مصرف توکن فقط در محیط پروژه و پس از ارزیابی قابل اثبات است.
+این تست با Claude شبیه‌سازی‌شده است؛ دانش تخصصی، عملکرد ایجنت‌ها، MCP، محدودیت دسترسی و کیفیت واقعی فقط در پروژه مقصد قابل ارزیابی است.
 
-راهنماهای تکمیلی: [نصب و رفع خطا](docs/INSTALL.md) · [استفاده، کنترل کیفیت، نگهداری و بازیابی](docs/USAGE.md).
+[نصب کامل و رفع خطا](docs/INSTALL.md) | [استفاده و نگهداری](docs/USAGE.md) | [معیارهای ارزیابی](prompts/evaluations.md)

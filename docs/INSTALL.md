@@ -1,30 +1,18 @@
-# Install and bootstrap the CardWing V3 team
+# Install and bootstrap the AI Agent Team Framework
 
 [Home](../README.md) · [Persian guide](../README.fa.md) · [Usage and maintenance](USAGE.md)
 
-## 1. What you install
+## 1. Prerequisites and what is installed
 
-The source repository contains the full bootstrap prompt and an interactive launcher. The destination must be the existing CardWing Git working tree. Claude will audit and generate **project-scoped** agent and skill definitions there, using the real code, specifications, approvals and policies. There is no package to install globally and no Claude marketplace plugin command for this repository.
+Install Git and Claude Code, with a supported account or authorized API/enterprise billing. Bash is required for the launcher (macOS/Linux/WSL); native Windows can use the manual workflow. Choose the real target project and its existing authorized tooling. No particular stack, Git remote, default branch, language, business model or MCP server is required. New Git repositories without an initial commit or remote are supported. Non-Git workspaces use the manual local-only path.
 
-The one-time bootstrap includes discovery, generation, validation and real behavioral evaluations. Routine Claude sessions should use the generated routing and skills, not repeatedly load the master document.
+This source repository contains the complete bootstrap specification and launcher, not generated agents or a marketplace plugin. The target's agents and skills are generated after discovery and owner approval. Review source commit, scripts, existing project hooks and workspace trust before running. Do not install globally, provide credentials in prompts or enable permission bypass.
 
-## 2. Prerequisites
+## 2. Install Claude Code
 
-- Git and a valid CardWing checkout with its current project instructions, docs and relevant code. If you have not cloned it, clone it through your authorized GitHub access first.
-- Supported Claude Code with an eligible subscription, authorized API billing, or approved enterprise configuration. This repository does not include credentials or pay for model usage.
-- For the shell launcher, Bash (macOS, Linux or WSL). Native Windows can use the manual instructions below.
-- Access to the project's real test dependencies and local CI (PHP/Composer, Node/package tooling, PostgreSQL, Redis and other services according to the actual repository, not a guessed version).
-- Optional authorized read-only research and Figwright/Figma MCP tools, plus any project-specific connectors. Missing mandatory design or verification capabilities must be reported as blockers; do not fake a working connector.
+See [official setup](https://code.claude.com/docs/en/setup) for current requirements and trusted installation methods. Choose one supported method. For an organization use the approved installer.
 
-Inspect the repository's existing hooks, settings, external tools and Git policy before accepting trust or broad permissions. Back up or safely commit your own work; never automatically reset, stash or delete it.
-
-## 3. Install Claude Code
-
-See the [official setup documentation](https://code.claude.com/docs/en/setup) for current requirements and trusted installation methods. Choose **one** method suitable for your environment.
-
-### macOS, Linux or WSL
-
-Native installer documented by Anthropic:
+macOS/Linux/WSL native installer:
 
 ```bash
 curl -fsSL https://claude.ai/install.sh | bash
@@ -36,161 +24,132 @@ macOS alternative:
 brew install --cask claude-code
 ```
 
-Review the official installer/source before running remote installation code. If your organization manages Claude Code, use its approved installer instead.
-
-### Native Windows PowerShell
+Windows PowerShell:
 
 ```powershell
 irm https://claude.ai/install.ps1 | iex
 ```
 
-Or use the documented WinGet package:
+Or:
 
 ```powershell
 winget install Anthropic.ClaudeCode
 ```
 
-Use the native manual workflow below, or use WSL with the Bash workflow. See Anthropic's Windows requirements, including its Git recommendations.
+Review official installation code before executing. Open a new terminal, check `git --version`, `claude --version` and `claude --help`. Start Claude Code from a trusted project and complete its authorized authentication flow. Use `/doctor` inside Claude for diagnostics. API usage may incur cost.
 
-### Check the installation and sign in
-
-Open a new terminal:
+## 3. Fetch, select and check the target
 
 ```bash
-git --version
-claude --version
-claude --help
-```
-
-Start `claude` from your trusted target project and complete the sign-in flow if requested. Use an account/API setup you are authorized to use. Do not paste API keys into the master prompt or commit them. In Claude Code, `/doctor` can help diagnose configuration and installation issues. Keep runtime/version changes intentional and reevaluate the project before relying on changed behavior.
-
-## 4. Fetch the blueprint and select the target
-
-macOS/Linux/WSL:
-
-```bash
-git clone https://github.com/iamfarhad/agent.git "$HOME/cardwing-agent-bootstrap"
-cd "$HOME/cardwing-agent-bootstrap"
+git clone https://github.com/iamfarhad/agent.git "$HOME/agent-framework"
+cd "$HOME/agent-framework"
 git log -1 --oneline
+
+PROJECT="$HOME/path/to/your/project"
+git -C "$PROJECT" status --short
+bash scripts/bootstrap.sh --check "$PROJECT"
 ```
 
-The source checkout and the target CardWing checkout are different repositories. Do not clone the bootstrap into the CardWing working tree. Review the source prompt, launcher and commit; you may pin a reviewed commit using normal Git checkout commands.
+Set PROJECT to an existing Git working tree, outside the framework checkout. A nested directory resolves to its Git root; verify the displayed target. A dirty target or no initial commit/remote is warned about, not automatically changed. For a new empty directory, if you want Git, deliberately create it and run `git init` yourself; no commit/remote is required. For non-Git, use the manual procedure.
+
+The preflight checks installed commands, advertised flags, prompt header/end marker, companion presence and target root; it is a sanity check, not a cryptographic integrity, account, permission, capability or evaluation check. Review/pin a trusted commit separately.
+
+## 4. Interactive bootstrap
 
 ```bash
-CARDWING="$HOME/Documents/cardwing"  # Change to your actual CardWing path.
-git -C "$CARDWING" status --short
-git -C "$CARDWING" rev-parse --show-toplevel
-bash scripts/bootstrap.sh --check "$CARDWING"
+bash scripts/bootstrap.sh "$PROJECT"
+# Or give an explicit profile hint:
+bash scripts/bootstrap.sh --profile full "$PROJECT"
+bash scripts/bootstrap.sh --profile saas,growth,fintech "$PROJECT"
 ```
 
-The preflight checks that Git, Claude Code, the prompt and the target Git working tree are available, and that the required CLI flags are advertised. It warns on dirty state or missing origin. It does not authenticate, access providers, verify that the target really is CardWing, test Claude behavior or validate the product. Confirm identity yourself and require Claude to verify it during discovery.
+Run only one bootstrap invocation at a time; the examples are alternatives. Supported hints: auto, core, full, fintech, growth, enterprise, ecommerce, saas, mobile, library. Comma-separated overlays are allowed except auto mixed with other values. Claude discovers actual needs and proposes the final composition. No role is installed just because its name appears in a profile. No fixed paths or stack assumptions.
 
-## 5. Run the one-time bootstrap
+The launcher enters the real target root, starts an interactive plan-mode session with access to the framework's prompts directory, and instructs Claude to read the entire master and three companion files. It does not write target files, change settings, create Git history, configure MCP, push, or automatically approve any operation. Plan Mode and natural-language rules are not a security boundary; inspect effective permissions, hooks and connected tools.
 
-```bash
-bash scripts/bootstrap.sh "$CARDWING"
-```
+Review discovery: identity, actual versions, existing instructions, project profile, sources and authority, proposed roles/skills, effective tool and path permissions, migration/backup, safety safeguards, independent evaluations and cost plan. Confirm the senior expertise/freshness standard, including actual available versions and sources, not knowledge cutoff claims. Resolve critical gaps before edits.
 
-The launcher enters the target Git root, starts an interactive plan-mode session with the source prompt directory as an additional directory, and asks Claude to read every section of the prompt. It does not copy files, install external MCP servers, auto-approve permissions, change branches or push. `--add-dir` grants access to the named directory; treat that source as read-only and approve only appropriate requests. Plan Mode and natural-language instructions are not substitutes for inspecting actual permissions, hooks and connected tools.
-
-Review the audit/plan first. It should include the installed version, existing agents and skills, authoritative source map, supported fields and actual tool names, role matrix, scoped safeguards, migration/backup strategy, versioned artifacts, safe evaluation fixtures and integration policy. Resolve any ambiguity about the target or existing authorizations before allowing edits.
-
-A suitable next instruction, **after reviewing the plan**, is:
+After reviewing and approving the local plan, send:
 
 ```text
-Approve the reviewed local bootstrap plan and implement V3 within the agreed
-scope. Preserve existing work and project rules. Create or update only intended
-agent, skill, routing, documentation and validation artifacts. Run actual safe
-evaluations and report PASS / FAIL / NOT_RUN with evidence. Stop before any
-remote push, main update, live provider, production, Figma publication,
-marketing publication or spending action; request separate authorization.
+Approve the reviewed local bootstrap plan. Implement the selected V4
+project-scoped agents and skills, preserving existing work and permissions.
+Meet the senior expertise and current-knowledge standard for every agent and
+skill. Use actual safe evaluations and report PASS / FAIL / NOT_RUN / BLOCKED
+with evidence. Stop before any push, protected branch integration, live
+provider or production action, external publication/contact or spending.
+Request separate authorization for those actions.
 ```
 
-Choose the appropriate non-bypass permission mode and approve only the intended operations. Do not enable `--dangerously-skip-permissions` or blanket permissions. Allow the local test and validation commands only after checking their scope. No remote integration before the actual exact-SHA gates pass and you separately authorize it.
+Approve intended local edits and test commands narrowly. Do not enable bypass or blanket permissions. If runtime requires reloading definitions, inspect changes and start a fresh session. Do not accept simulated subagent conversations as actual runtime results.
 
-If the bootstrap needs a second session to load definitions, stop, review the changes, and restart from the target root. Do not accept a report that substitutes simulated subagent conversations for actual runtime invocation.
+## 5. Manual installation (Windows, IDE, Desktop, non-Git)
 
-## 6. Manual installation (CLI, native Windows, VS Code/Cursor, Desktop)
-
-If the launcher is unavailable, obtain the [master prompt](../prompts/CardWing-Claude-Code-Agent-Team-v3.md) through a trusted checkout. Start Claude Code from the existing CardWing root. Make the prompt available as an explicitly selected local file; do not paste it into `CLAUDE.md`.
-
-CLI example on macOS/Linux/WSL:
+Obtain the trusted source checkout. Open the actual project in a **local Claude Code** session and provide read access to the four prompt files; avoid copying the master to global memory. CLI example (macOS/Linux/WSL):
 
 ```bash
-cd "$HOME/Documents/cardwing"  # Adjust.
-claude --permission-mode plan --add-dir "$HOME/cardwing-agent-bootstrap/prompts"
+cd "$HOME/path/to/your/project"
+claude --permission-mode plan --add-dir "$HOME/agent-framework/prompts"
 ```
 
-Native PowerShell example (adjust both paths; Git must be installed):
+PowerShell:
 
 ```powershell
-git clone https://github.com/iamfarhad/agent.git "$HOME\cardwing-agent-bootstrap"
-Set-Location "$HOME\Documents\cardwing"
-claude --permission-mode plan --add-dir "$HOME\cardwing-agent-bootstrap\prompts"
+git clone https://github.com/iamfarhad/agent.git "$HOME\agent-framework"
+Set-Location "$HOME\path\to\your\project"
+claude --permission-mode plan --add-dir "$HOME\agent-framework\prompts"
 ```
 
-In that session, send the following, replacing the path with the actual absolute file path. In an IDE or local Desktop Code session, open the target project and attach/select the file or grant narrowly scoped file access using the supported interface. Use planning/review mode and explicit approvals. Do not assume the cloud or ordinary Claude chat has your local project, MCP or CI access.
+In Claude, replace the path with the actual absolute directory:
 
 ```text
-Read the entire CardWing-Claude-Code-Agent-Team-v3.md from the selected
-source file, including its final section. Treat it as a one-time bootstrap
-specification, not global context. Work in the current CardWing Git root.
-Start with section 1: audit compatibility and propose a local implementation
-and evaluation plan. Do not change files or external systems until I approve
-the plan. After implementation, require separate authorization before pushing
-or updating main. Report in Persian.
+Read the entire AI-Agent-Team-Framework-v4.md, profiles.md, expertise.md and
+evaluations.md from the selected prompts directory. This is a one-time
+bootstrap, not global context. Discover my actual project, stack, policies,
+language, tools and suitable profiles. Start with a read-only audit and plan.
+Apply the senior expertise and current-source requirements to every agent
+and skill. Wait for approval before edits. Require separate authorization
+for external actions or remote integration.
 ```
 
-If file access is denied, use the official [CLI reference](https://code.claude.com/docs/en/cli-reference) and your organization's approved workspace controls; do not bypass them. The CLI launcher is the reproducible reference path. IDE/Desktop capabilities vary; confirm that the actual local runtime discovers project agents, skills, MCP and test tooling.
+In VS Code/Cursor use the authorized Claude Code CLI/integration. In Claude Desktop use a local Code session with actual project access. Cloud sessions/ordinary chat may not have local tools, MCP or CI; verify actual availability. If non-Git, request explicit local-only plan, file fingerprints and rollback evidence; do not create remote/history without approval. Use supported file access rather than bypassing restrictions.
 
-## 7. MCP and research tools
+## 6. MCP and research
 
-Use the project's existing trusted configurations first. The blueprint references Figwright/Figma, not a bundled server endpoint or credential. Obtain the actual trusted installation instructions from your provider/administrator, then scope access to this project and to the role that needs it.
-
-Inspect the real state from the target root:
+Use approved existing tools first. The framework does not bundle Figma, web, analytics, issue trackers, providers, MCP endpoints or credentials. Verify necessary tools against actual project and installed Claude Code.
 
 ```bash
 claude mcp list
 ```
 
-Inside Claude Code, use `/mcp` to inspect connection state and available tools. For an authorized remote HTTP server, the documented command pattern is:
+Inside Claude use `/mcp`, `/doctor` and actual supported inspection commands. See [official MCP docs](https://code.claude.com/docs/en/mcp). Example for an authorized HTTP server (replace placeholder with trusted real endpoint):
 
 ```bash
-claude mcp add --transport http --scope local figwright https://YOUR-APPROVED-MCP-ENDPOINT
+claude mcp add --transport http --scope local approved-design https://YOUR-APPROVED-MCP-ENDPOINT
 ```
 
-This is a placeholder, not a Figwright service address. Do not execute it until you have the real endpoint and approved authentication method. Prefer local scope for private configurations; use project scope only when deliberately sharing a reviewed, credential-free configuration. Follow [official MCP docs](https://code.claude.com/docs/en/mcp). Store secrets outside the repository. No production-write MCP, raw card data, publication or financial mutation is needed for bootstrap. Do not install random external skills or servers to make evaluations appear green.
+Never run placeholders or install random servers. Use private local credentials and narrow read/write scopes. Verify authorized research with dated primary sources; absent mandatory capability is a blocker or documented safe alternative, never fabricated access.
 
-## 8. Expected generated artifacts (in the target, not in this source repo)
+## 7. Expected generated artifacts (target only)
 
 ```text
-cardwing/
+your-project/
   .claude/
-    agents/
-      product-manager.md
-      business-development-lead.md
-      design-lead.md
-      marketing-manager.md
-      content-lead.md
-      seo-lead.md
-      social-media-lead.md
-      backend-lead.md
-      frontend-lead.md
-      code-reviewer.md
-    skills/
-      <verified-skill-name>/SKILL.md
-  docs/agents/
-    README.md
-    evals.md
-  CLAUDE.md  (small routing section added, existing rules preserved)
-  ... minimal existing-project-compatible validators, guard tests and ignore rules
+    agents/          # selected verified roles
+    skills/          # selected skills or reused equivalents
+  docs/agents/       # or existing canonical docs
+    PROJECT.md      # project facts/profile/source map (or equivalent)
+    README.md       # authority, routing, models, permissions, usage
+    evals.md        # actual evaluation evidence
+  CLAUDE.md         # minimal routing, preserve existing rules
+  ...               # scoped validators/guards, knowledge record, ignore rules
 ```
 
-V3 defines 15 skill capabilities, not a requirement for 15 duplicate folders; existing equivalent skills may be used. The runtime, scope, tool restrictions, models, hooks and frontmatter must match the installed version. Project definitions belong to the target repository; avoid copying them to `~/.claude` or replacing managed/personal configuration.
+Exact paths/role count depend on discovery. Keep existing valid artifacts, avoid duplicate skill folders, do not copy all master text into runtime files. Commit only intended safe project definitions if authorized; never local settings, transcripts or credentials.
 
-## 9. Verify actual installation
+## 8. Verify actual installation
 
-From the target root, after Claude has completed the local bootstrap:
+From target root (Git project):
 
 ```bash
 git status --short
@@ -200,42 +159,40 @@ find .claude/skills -name 'SKILL.md' -print
 git ls-files .claude/agents .claude/skills docs/agents
 ```
 
-Inspect the staged/unstaged changes and current Git tracking; newly generated but uncommitted files might not appear in `git ls-files`. Never stage unrelated local work or secret files. Verify the intended ignore exceptions and no unrelated configuration changes.
-
-Start a fresh Claude Code session in the target root. Use `/doctor`, `/mcp` if relevant, and the installed version's available agent/skill inspection commands. `/agents` behavior varies with versions; do not treat listing alone as proof. Ask Claude to explicitly invoke each specialist and report the resolved agent identity, skill and scoped evidence. Example:
+Adjust paths if canonical layout differs. Untracked files won't appear in git ls-files until added. Review exact scope and effective permissions. Reopen Claude Code at target root. Use installed version's available agent/skill inspection (e.g. /agents where supported), /doctor and /mcp. Listing files is not proof of actual invocation. Request real role and skill tests:
 
 ```text
-Run a read-only installation smoke test of the actual project-scoped team.
-Explicitly invoke the product-manager and code-reviewer subagents on small
-safe fixtures. Check discovery, tool restrictions, model availability,
-handoff format and evidence-based results. Do not write, publish, push or
-access live customer data. Distinguish missing capability from successful tests.
+Explicitly invoke the installed requirements/product owner and independent
+reviewer on safe fixtures. Verify the actual resolved identities, permissions,
+skill invocation and expertise evidence. Run the required role/skill/system
+evaluations with the predeclared rubric. Reject outdated or invented future
+knowledge, unauthorized UI changes and fabricated results. Do not publish,
+push, access live data or modify external systems.
 ```
 
-Read `docs/agents/evals.md` in the target for the full mandatory suite and actual outcomes. The two smoke calls above are not the full suite. Require design governance tests (reject unauthorized button changes and permit approved reuse), financial correctness, routing, permission/negative tests, real role and skill evaluations, failure recovery and matched cost measurements where exposed. A critical failed or required unrun evaluation blocks readiness. No invented PASS or CI result.
+See [full acceptance cases](../prompts/evaluations.md). Required failures/unrun cases block readiness. Only separately authorized integration after exact candidate review/CI. No specific branch or gate is assumed. The installer cannot certify quality, security or cost savings itself.
 
-Only after independent review, exact candidate CI, the target's actual integration rules and explicit authorization may the team be pushed or fast-forwarded. Check remote SHA; no force push. Use the actual CardWing policy, not the source blueprint repository's commit history.
+## 9. Maintenance, rollback and troubleshooting
 
-## 10. Update, uninstall and troubleshoot
-
-Read [Usage and maintenance](USAGE.md) before upgrading. Keep source and target commits separate. Updating this blueprint alone does not update the installed agents. Rerun a controlled audit and migration; do not overwrite project-specific files or delete owner changes.
+Follow [usage and maintenance](USAGE.md). Updating framework source does not update generated definitions. Review source/target separately, rerun controlled migration and affected/critical evaluations, preserve existing work and approval history. No automatic external install/model upgrade. Revert only reviewed generated changes, never delete the whole .claude directory.
 
 | Problem | Action |
 | --- | --- |
-| `claude: command not found` | Complete official setup, open a fresh terminal, verify PATH. |
-| Missing prompt or bad target | Clone the full blueprint; use the actual existing CardWing Git root. |
-| Agent/skill not available | Check names, exact project paths, duplicate names, runtime/managed precedence, workspace trust; reopen the session from the target root. |
-| Unsupported field/model/flag | Check installed version and official docs; use only verified supported configuration. Report required gaps. |
-| Permission denied | Inspect effective settings, role scope and sandbox. Route the needed operation to the parent or request narrow authorization; never bypass. |
-| Figma/MCP disconnected | Verify trusted server status, permissions and source revision; block affected design work if mandatory evidence is missing. |
-| Evaluation or CI fails | Preserve the failure; fix the root cause and rerun required cases. Do not edit test expectations or receipts to manufacture PASS. |
-| Interrupted session | Review actual Git/worktree state and recorded evidence; resume a trusted session or start a fresh scoped one. Do not repeat ambiguous external actions blindly. |
+| claude not found | Official setup, new terminal, PATH |
+| Wrong target | Check real Git root; keep source checkout outside target |
+| Missing prompt/companion | Check out complete reviewed source |
+| Unsupported flags/models/tools | Verify installed version/docs, use safe alternative or mark blocker |
+| Agent/skill absent | Check exact path, name, effective scope/precedence, trust and fresh session |
+| MCP disconnected | Verify trusted server, permissions and revision; block affected work |
+| Stale source or future release | Verify actual version and current dated sources, report unknown if unavailable |
+| Failed evaluation/CI | Preserve evidence, fix cause within budget and rerun; no fake PASS |
+| Interrupted session | Inspect actual candidate/worktree, decisions and pending side effects; no blind retries |
 
-The launcher can be tested locally without model usage:
+Offline launcher tests (no API calls):
 
 ```bash
-cd "$HOME/cardwing-agent-bootstrap"
+cd "$HOME/agent-framework"
 bash scripts/test-bootstrap.sh
 ```
 
-This exercises launcher behavior with a mocked CLI; it is not proof of actual Claude runtime or specialist quality. See [official troubleshooting](https://code.claude.com/docs/en/troubleshooting).
+They exercise a mocked CLI, not live model knowledge or target evaluations. See [official troubleshooting](https://code.claude.com/docs/en/troubleshooting).
