@@ -157,7 +157,9 @@
               "finance",
               "security",
               "external",
-              "integration"
+              "integration",
+              "architecture",
+              "database"
             ]
           },
           "minItems": 0,
@@ -207,6 +209,20 @@
               "type": "null"
             }
           ]
+        },
+        "technical_decision_refs": {
+          "type": "object",
+          "properties": {
+            "architecture": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}(?![\\s\\S])"
+            },
+            "database": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}(?![\\s\\S])"
+            }
+          },
+          "additionalProperties": false
         }
       },
       "required": [
@@ -448,7 +464,9 @@
             "integration",
             "conformance",
             "review",
-            "recovery"
+            "recovery",
+            "architecture",
+            "database"
           ]
         },
         "expires_at": {
@@ -588,7 +606,9 @@
             "integration",
             "conformance",
             "review",
-            "recovery"
+            "recovery",
+            "architecture",
+            "database"
           ]
         },
         "status": {
@@ -722,7 +742,9 @@
               "integration",
               "conformance",
               "review",
-              "recovery"
+              "recovery",
+              "architecture",
+              "database"
             ]
           },
           "minItems": 2,
@@ -1220,7 +1242,9 @@
             "delivery",
             "design",
             "security",
-            "budget"
+            "budget",
+            "architecture",
+            "database"
           ]
         },
         "runtime": {
@@ -2026,6 +2050,36 @@
           },
           "minItems": 1,
           "uniqueItems": true
+        },
+        "technical_roots": {
+          "type": "object",
+          "properties": {
+            "architecture": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20000
+              },
+              "minItems": 0,
+              "uniqueItems": true
+            },
+            "database": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 20000
+              },
+              "minItems": 0,
+              "uniqueItems": true
+            }
+          },
+          "required": [
+            "architecture",
+            "database"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [

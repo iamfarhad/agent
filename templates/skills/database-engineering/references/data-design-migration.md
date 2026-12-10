@@ -1,0 +1,27 @@
+# Data design, query and migration checklist
+
+Use only relevant sections. Engine-specific behavior changes by version and storage engine; read version-matched docs. A database role cannot authorize access to sensitive or production data.
+
+## Data contract
+
+- Existing/target conceptual, logical and physical model: owner, entity, cardinality, lifecycle, table/collection names, constraints, primary/foreign/unique keys, null/default, data types/precision/timezone/collation, schema/version and public query/API semantics. Represent exact money with approved precision and rounding. Do not assume a ledger model; enforce actual approved accounting constraints.
+- Invariants: state transitions, referential integrity, uniqueness and concurrency, isolation and lock ordering, retry/idempotency and ambiguous external outcomes, data retention/classification, tenant access and deletion rules. Test invalid inputs and races at the real engine boundary, not only mocked ORM.
+- Query paths: representative predicates, joins, ordering/pagination, cardinality and distribution, read/write rates, transaction sizes. Evaluate composite key order and selectivity, covering/partial/expression/index types where supported, index size and write cost, statistics quality, lock/wait behavior, cache/pool settings and spill/temporary work. No index solely because a column exists. No indiscriminate partitioning, sharding, replicas or denormalization.
+
+## Measurement and operational safety
+
+Record baseline/candidate versions, dataset scale/distribution, concurrency, warm/cold state, sample count and units. Capture actual plan estimates vs observed rows/loops/time, buffers/reads, CPU/RAM or engine-specific memory metrics, disk/replication cost, query count, tail latency, throughput, contention and correctness. Profile both reads and writes where affected; report unknown/unrun, not fake gains. Test representative data sizes (synthetic or explicitly authorized anonymized) in an isolated DB. Query-plan analysis may execute a statement or consume substantial resources; no live query/mutation without actual scoped approval. Do not assume ROLLBACK reverses all side effects or all engines support transactional DDL. Keep secrets/PII out of artifacts.
+
+## Change design and handoff
+
+- Source revision, affected feature/ADR/requirement IDs, exact engine/version, current vs proposed schema/query/DDL/index changes, compatibility and dependency matrix, data/invariant impact, approval/owners and performance acceptance.
+- Preflight existing duplicates/nulls/orphans, storage headroom, locks and long transactions, backup and actual restore/PITR evidence as applicable. Identify old/new application compatibility and write/read behavior during coexistence.
+- Plan expand (add compatible schema), bounded backfill (progress/checkpoints, retries and reconciliation), validate constraints/data/parity, switch consumers, and later contract/drop only after separately verified cutover. Adjust strategy to project scale and engine; a small local migration may be simpler. Review lock levels/rewrites, replication lag, index-build behavior, resource budgets and downtime. No “zero downtime” assertion without evidence. Define abort criteria and monitoring, rollback where safe or tested forward recovery; never promise reversible destructive migration or disable durability/constraints to claim speed.
+- Test real migration up/down or forward fix, old/new app compatibility, restart/resume/idempotency, duplicates/invalid records, lock contention/deadlocks, rollback/reconciliation, data counts/checksums/invariants, query performance and authorization. Explicitly mark absent engine/test environment as blocked for high-risk claims. DBA designs; implementation can be assigned to DBA or Engineering per actual scope, independent reviewer and authorized data verifier check the exact candidate.
+- Runtime: parent records exact implementation task base, narrow write roots and evidence. Declare `database` effect for persisted data contract/schema/migration/index/critical query decisions, `architecture` for changed topology/consistency/boundaries. Reserve the required decision ID(s) in task `technical_decision_refs`. Obtain current signed approved task-specific decision with evidence bound to versioned task sources and signed domain task approval; no worker private signing keys. Record independent domain result approval on exact candidate. Registered paths infer required domains even if effects omitted. This is path/effect enforcement plus real review, not semantic SQL detection or a database proxy.
+
+## Authoritative starting points (use the actual version, verify at execution)
+
+- PostgreSQL official docs: https://www.postgresql.org/docs/ (match engine major version); EXPLAIN https://www.postgresql.org/docs/current/using-explain.html and CREATE INDEX https://www.postgresql.org/docs/current/sql-createindex.html (current pointers, not requirements to upgrade). EXPLAIN ANALYZE runs statements; concurrent index builds have lock/transaction/resource caveats.
+- MySQL official reference: https://dev.mysql.com/doc/ (choose actual release/storage engine; verify online DDL algorithm and lock behavior, metadata locks, EXPLAIN/ANALYZE semantics).
+- SQLite, SQL Server, Oracle, MongoDB, Redis or other stores: relevant official versioned docs and advisories, not relational assumptions applied blindly. No provider/engine migration without measured justification and approval.

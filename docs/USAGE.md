@@ -6,6 +6,23 @@ The main Claude Code session orchestrates. Functional leads own domain decisions
 
 ## Example tasks
 
+**Architecture and database:**
+
+```text
+For this new feature or redesign, invoke senior-software-architect first.
+Read the actual PRD, existing ADRs and business/workload constraints; ask me
+only consequential unresolved questions. Produce a concise fit note if the
+existing design is sufficient, otherwise System Design/ADRs with alternatives,
+capacity, failure modes, acceptance and rollout. Invoke dba-lead if persistence,
+schema, indexes, transaction or query performance are affected. Require a
+reviewed data design, real version-specific evidence and safe migration plan.
+Hand both approved decisions to software-engineer-lead via parent. Use actual
+technical_decision_refs and domain approvals; no autonomous architectural/data
+redesign, unapproved live SQL, or needless complexity.
+```
+
+See [architecture and database workflow](ARCHITECTURE.md). Routine fixes within existing contracts do not invoke both roles automatically.
+
 **Engineering:**
 
 ```text

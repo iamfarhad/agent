@@ -3,18 +3,219 @@
   "project_id": "replace-project-id",
   "root": "/absolute/path/to/your-project",
   "keys": [
-    {"id":"owner","role":"owner","public_key":"0000000000000000000000000000000000000000000000000000000000000000","grants":["*"]},
-    {"id":"reviewer","role":"code-reviewer","public_key":"0000000000000000000000000000000000000000000000000000000000000000","grants":["evaluation","benchmark","system_check","approval:review"]},
-    {"id":"designer","role":"design-lead","public_key":"0000000000000000000000000000000000000000000000000000000000000000","grants":["approval:design","approval:conformance","decision:design","foundation_receipt"]}
+    {
+      "id": "owner",
+      "role": "owner",
+      "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+      "grants": [
+        "*"
+      ]
+    },
+    {
+      "id": "reviewer",
+      "role": "code-reviewer",
+      "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+      "grants": [
+        "evaluation",
+        "benchmark",
+        "system_check",
+        "approval:review"
+      ]
+    },
+    {
+      "id": "designer",
+      "role": "design-lead",
+      "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+      "grants": [
+        "approval:design",
+        "approval:conformance",
+        "decision:design",
+        "foundation_receipt"
+      ]
+    },
+    {
+      "id": "architect",
+      "role": "senior-software-architect",
+      "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+      "grants": [
+        "decision:architecture",
+        "approval:architecture"
+      ]
+    },
+    {
+      "id": "dba",
+      "role": "dba-lead",
+      "public_key": "0000000000000000000000000000000000000000000000000000000000000000",
+      "grants": [
+        "decision:database",
+        "approval:database"
+      ]
+    }
   ],
-  "protected_roots": [".github/workflows", "docs/agents"],
-  "secret_patterns": [".env", ".env.*", "*.pem", "*.key"],
-  "ui_roots": ["src/pages"],
-  "foundation_roots": {"brand-book":["design/brand.md"],"design-system":["design/tokens","design/assets"],"components":["src/components"],"storybook":["stories"]},
+  "protected_roots": [
+    ".github/workflows",
+    "docs/agents"
+  ],
+  "secret_patterns": [
+    ".env",
+    ".env.*",
+    "*.pem",
+    "*.key"
+  ],
+  "ui_roots": [
+    "src/pages"
+  ],
+  "foundation_roots": {
+    "brand-book": [
+      "design/brand.md"
+    ],
+    "design-system": [
+      "design/tokens",
+      "design/assets"
+    ],
+    "components": [
+      "src/components"
+    ],
+    "storybook": [
+      "stories"
+    ]
+  },
   "roles": [
-    {"id":"orchestrator","read_roots":["."],"write_roots":[],"read_tools":["Read","Glob","Grep","Agent","WebSearch","WebFetch"],"write_tools":[],"shell":"none"},
-    {"id":"software-engineer-lead","read_roots":["."],"write_roots":["src","stories","tests"],"read_tools":["Read","Glob","Grep","WebSearch","WebFetch"],"write_tools":["Edit","Write","Bash"],"shell":"exact"},
-    {"id":"design-lead","read_roots":["."],"write_roots":["design"],"read_tools":["Read","Glob","Grep","WebSearch","WebFetch"],"write_tools":["Edit","Write"],"shell":"none"},
-    {"id":"code-reviewer","read_roots":["."],"write_roots":[],"read_tools":["Read","Glob","Grep","WebSearch","WebFetch"],"write_tools":[],"shell":"none"}
-  ]
+    {
+      "id": "orchestrator",
+      "read_roots": [
+        "."
+      ],
+      "write_roots": [],
+      "read_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Agent",
+        "WebSearch",
+        "WebFetch"
+      ],
+      "write_tools": [],
+      "shell": "none"
+    },
+    {
+      "id": "software-engineer-lead",
+      "read_roots": [
+        "."
+      ],
+      "write_roots": [
+        "src",
+        "stories",
+        "tests",
+        "database/migrations",
+        "database/schema.sql"
+      ],
+      "read_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "WebSearch",
+        "WebFetch"
+      ],
+      "write_tools": [
+        "Edit",
+        "Write",
+        "Bash"
+      ],
+      "shell": "exact"
+    },
+    {
+      "id": "design-lead",
+      "read_roots": [
+        "."
+      ],
+      "write_roots": [
+        "design"
+      ],
+      "read_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "WebSearch",
+        "WebFetch"
+      ],
+      "write_tools": [
+        "Edit",
+        "Write"
+      ],
+      "shell": "none"
+    },
+    {
+      "id": "code-reviewer",
+      "read_roots": [
+        "."
+      ],
+      "write_roots": [],
+      "read_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "WebSearch",
+        "WebFetch"
+      ],
+      "write_tools": [],
+      "shell": "none"
+    },
+    {
+      "id": "senior-software-architect",
+      "read_roots": [
+        "."
+      ],
+      "write_roots": [
+        "docs/architecture",
+        "docs/adr"
+      ],
+      "read_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "WebSearch",
+        "WebFetch"
+      ],
+      "write_tools": [
+        "Edit",
+        "Write",
+        "Bash"
+      ],
+      "shell": "exact"
+    },
+    {
+      "id": "dba-lead",
+      "read_roots": [
+        "."
+      ],
+      "write_roots": [
+        "database/migrations",
+        "database/schema.sql"
+      ],
+      "read_tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "WebSearch",
+        "WebFetch"
+      ],
+      "write_tools": [
+        "Edit",
+        "Write",
+        "Bash"
+      ],
+      "shell": "exact"
+    }
+  ],
+  "technical_roots": {
+    "architecture": [
+      "docs/architecture",
+      "docs/adr"
+    ],
+    "database": [
+      "database/migrations",
+      "database/schema.sql"
+    ]
+  }
 }

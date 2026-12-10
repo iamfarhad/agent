@@ -1,8 +1,8 @@
-# AI Agent Team Framework — V5.0.1
+# AI Agent Team Framework — V5.1.0
 
 A project-agnostic framework for building a senior/principal-caliber Claude Code team, now with an executable **local control plane**. It discovers the target stack, business, policies, tools and skill gaps before generating project-specific specialists. Strong reasoning and rich authorized tools remain available: minimize duplicate context, needless calls and avoidable code, not model intelligence.
 
-[فارسی](README.fa.md) · [Install](docs/INSTALL.md) · [Runtime](docs/RUNTIME.md) · [Design/Figma](docs/DESIGN.md) · [Usage](docs/USAGE.md) · [V5 specification](prompts/AI-Agent-Team-Framework-v5.md)
+[فارسی](README.fa.md) · [Install](docs/INSTALL.md) · [Runtime](docs/RUNTIME.md) · [Design/Figma](docs/DESIGN.md) · [System Design/DBA](docs/ARCHITECTURE.md) · [Usage](docs/USAGE.md) · [V5 specification](prompts/AI-Agent-Team-Framework-v5.md)
 
 > The repository ships tested controller code, typed contracts, templates and a bootstrap launcher. It does not ship a prequalified live team, universal sandbox, or a zero-configuration autonomous executor. Actual Claude Code, MCP, permission, specialist and cost evaluations must run in each target before readiness is declared. Observe mode records, not enforces. Governed hooks require Claude Code 2.1.332+ with verified runtime support and trusted external state. Strong isolation is required for adversarial workloads.
 
@@ -36,6 +36,7 @@ The launcher starts an interactive read-only planning session. Approve a reviewe
 | Qualification | Weighted 100-point rubric, minimum cases, held-out/negative/coordination coverage, signed actual evidence, skill ablation and exact-candidate gate |
 | Security and operations | Observe/governed hook generator, explicit tool/path/task rules, metadata-only hash-chained tracing, OTLP-compatible JSON export, budget accounting |
 | Versioning | Manifest fingerprints, drift check, fleet audit, provider adapter protocol and first restricted Claude CLI eval adapter |
+| Architecture and data | Senior Software Architect owns business-driven System Design/ADRs; DBA owns ERD/schema/query/migration; task-bound decisions, domain approvals and independent conformance. |
 | Engineering | Current applicable methods, readable/testable minimal code, SOLID where relevant, real CPU/RAM/I/O/latency measurement, no code golf or quality compromise |
 | Design | Brand Book → Design System and asset library → Components → Storybook → Pages; versioned approvals, Figma and Figwright mastery, actual render/read-back, professional illustration and visual assets |
 

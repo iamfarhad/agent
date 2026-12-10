@@ -13,7 +13,7 @@ import subprocess
 import uuid
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from contracts import VERSION, DESIGN_STAGES, MAX_INTEGER, validate
+from contracts import VERSION, DESIGN_STAGES, TECHNICAL_DOMAINS, MAX_INTEGER, validate
 
 
 class GateError(Exception):
@@ -250,8 +250,9 @@ class Controller:
         foundation = [(stage, path) for stage, paths in policy["foundation_roots"].items() for path in paths]
         for i, (stage, path) in enumerate(foundation):
             require(not any(stage != other and (within(path, [p]) or within(p, [path])) for other, p in foundation[i+1:]), "Overlapping foundation stages")
-        for path in policy["protected_roots"] + policy["ui_roots"] + [p for _, p in foundation]:
-            require(relative_path(root, path) == path and path != ".", "Invalid protected/UI root")
+        technical = [p for roots in policy.get("technical_roots", {}).values() for p in roots]
+        for path in policy["protected_roots"] + policy["ui_roots"] + [p for _, p in foundation] + technical:
+            require(relative_path(root, path) == path and path != ".", "Invalid protected/UI/technical root")
         require(not any(within(p, [f]) or within(f, [p]) for p in policy["ui_roots"] for _, f in foundation), "Page and foundation roots must be distinct")
         for pat in policy["secret_patterns"]:
             require(not pat.startswith(("/", "!", "~")) and ".." not in Path(pat).parts and not any(c in pat for c in "\r\n\0\\"), "Secret patterns must be non-negated project-relative globs")
@@ -397,6 +398,8 @@ class Controller:
                 if body["ui_intent"] != "none":
                     require(body["design_ref"], "UI task needs a design contract")
                     self.get("design", body["design_ref"])
+                require(set(body.get("technical_decision_refs", {})) == self.technical_domains(body),
+                        "Technical decision refs must match affected domains")
                 self.db.execute("INSERT INTO tasks(id,state) VALUES(?, 'CREATED')", (body["id"],))
             if kind in ("handoff", "conflict", "decision", "result", "feedback"):
                 self.task_state(body["task_id"])
@@ -605,6 +608,26 @@ class Controller:
             self.foundation_gate(previous)
         return design
 
+    def technical_domains(self, task):
+        """Explicit effects plus overlap with registered architecture/database paths."""
+        roots = self.policy.get("technical_roots", {})
+        return {domain for domain in TECHNICAL_DOMAINS if domain in task["effects"] or
+                any(within(p, [r]) or within(r, [p]) for p in task["write_roots"] for r in roots.get(domain, []))}
+
+    def technical_decision_gate(self, task, domains):
+        refs = task.get("technical_decision_refs", {})
+        require(set(refs) == domains, "Technical decision refs must match affected domains")
+        sources = {s["id"]: s["applicable_version"] for s in task["sources"]}
+        for domain in sorted(domains):
+            decisions = [d for d, _ in self.records("decision", task_id=task["id"], domain=domain)
+                         if d["status"] == "APPROVED"]
+            require(len(decisions) == 1 and decisions[0]["id"] == refs[domain],
+                    "Exactly one bound current approved " + domain + " decision required for task: " + task["id"])
+            require(decisions[0]["evidence"], "Technical decision requires reviewed evidence: " + domain)
+            for ref in decisions[0]["evidence"]:
+                require(ref in sources, "Technical decision evidence must be bound to the task sources")
+                self.fresh(ref, sources[ref])
+
     def task_gate(self, task, check_base=False, check_budget=False):
         if check_base:
             require(task["base"] == head(self.root), "Task base changed; create a reviewed replacement task")
@@ -612,8 +635,10 @@ class Controller:
         for source in task["sources"]:
             self.fresh(source["id"], source["applicable_version"])
         require(task["risk"] != "critical" or task["sources"], "Critical task requires evidence")
-        domains = set(task["effects"])
-        if not self.delegated(task):
+        technical = self.technical_domains(task)
+        self.technical_decision_gate(task, technical)
+        domains = set(task["effects"]) | technical
+        if technical or not self.delegated(task):
             domains.add("task")
         ui_scope = [p for p in task["write_roots"] if within(p, self.controlled_roots()) or any(within(u, [p]) for u in self.controlled_roots())]
         if ui_scope or task["ui_intent"] != "none":
@@ -666,6 +691,10 @@ class Controller:
         for ref in result["checks"]:
             self.fresh(ref)
         self.approval("result", result_id, "review", excluded_role=task["role"])
+        technical = self.technical_domains(task)
+        self.technical_decision_gate(task, technical)
+        for domain in sorted(technical):
+            self.approval("result", result_id, domain, excluded_role=task["role"])
         if task["ui_intent"] != "none" or "design" in task["effects"] or any(within(p, self.controlled_roots()) or any(within(u, [p]) for u in self.controlled_roots()) for p in task["write_roots"]):
             self.approval("result", result_id, "conformance", excluded_role=task["role"])
         return result
@@ -781,6 +810,10 @@ class Controller:
         required = {"profile", "runtime", "permissions", "knowledge", "coordination", "recovery", "delivery", "security", "budget"}
         if self.controlled_roots():
             required.add("design")
+        technical_roles = {"architecture": "senior-software-architect", "database": "dba-lead"}
+        for domain, role in technical_roles.items():
+            if self.policy.get("technical_roots", {}).get(domain) or role in self.roles:
+                required.add(domain)
         require(required <= {r["category"] for r in checks} and all(r["runtime"] == "ACTUAL" and r["passed"] for r in checks), "Required system evaluations failed or missing")
         require(len({self.fresh(r["evidence_id"])["digest"] for r in checks}) == len(checks), "System checks require distinct evidence")
         for check in checks:

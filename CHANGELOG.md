@@ -1,5 +1,11 @@
 # Changelog
 
+## V5.1.0 — System Design and DBA specialization
+
+- Add Senior Software Architect and DBA Lead plus system-architecture and database-engineering skills and focused references. Separate System Design and database decisions from code-level engineering; require architecture assessment for new projects/features/redesign and on-demand data ownership.
+- Add backward-readable technical root configuration, architecture/database effects, task-bound signed decision references with versioned evidence, independent domain result approvals, and applicable release system checks. Reuse existing contracts instead of a separate orchestration layer.
+- Extend role routing, knowledge freshness, evaluations, bilingual installation and migration docs. Existing installed projects need reviewed policy/manifest migration and actual specialist qualification. Source tests are not live Claude or DB verification.
+
 ## V5.0.1 — Pre-release review hardening
 
 - Bind candidates to index and working-tree state; reject ambiguous Git flags, invalid paths, symlinks/hardlinks, non-finite JSON, stale base revisions and missing manifest references.

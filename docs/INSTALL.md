@@ -1,6 +1,6 @@
 # Installation and migration — V5
 
-[Home](../README.md) · [Runtime and operator guide](RUNTIME.md) · [Design tools](DESIGN.md) · [Usage](USAGE.md) · [فارسی](../README.fa.md)
+[Home](../README.md) · [Runtime and operator guide](RUNTIME.md) · [Design tools](DESIGN.md) · [Architecture and DBA](ARCHITECTURE.md) · [Usage](USAGE.md) · [فارسی](../README.fa.md)
 
 ## 1. Prerequisites
 
@@ -46,7 +46,7 @@ An existing Git working tree can have no initial commit or remote. Nested paths 
 
 The launcher opens Claude in Plan Mode with the reviewed source directory available. It never writes target files, modifies permissions, creates branches, installs dependencies or auto-approves. Review actual workspace trust and permissions. Plan mode is not a security sandbox. Preflight is not cryptographic source integrity or runtime qualification.
 
-The audit must include real project identity and current source revisions; selected role/skill/capability gaps; effective permissions, models and tools; canonical design system/asset library; versioned sources/knowledge TTL; operator state and signing authority; migration, test and integration plan; actual gates and cost/quality strategy. Preserve unrelated work. Existing approved decisions are not overwritten.
+The audit must include real project identity and current source revisions; architecture/DBA applicability, authoritative ADR/schema/migration roots and domain approval owners; selected role/skill/capability gaps; effective permissions, models and tools; canonical design system/asset library; versioned sources/knowledge TTL; operator state and signing authority; migration, test and integration plan; actual gates and cost/quality strategy. Preserve unrelated work. Existing approved decisions are not overwritten.
 
 After reviewing the plan, approve only the intended local bootstrap:
 
@@ -64,6 +64,8 @@ obtain separate authorization for live model evaluations and external actions.
 ## 4. Set up operator state and real controls
 
 Follow [Runtime guide](RUNTIME.md) from a trusted terminal. Generate encrypted signing keys for the actual authorized owner, review and design/domain evaluators; do not share private keys/passphrases with agents. Populate the strict policy from actual scopes and tool names, not example placeholders. Initialize external SQLite state. Use real evidence, decisions, design contracts and task/result records. Configure observe hooks first, review trace/negative probes, and enable governed mode only after verifying Claude Code 2.1.332+ compatibility and actual isolation. Bound workers must have their own task; governed injected skill shell commands are moved to the normal approved tool path. Broad isolated shell requires signed session-bound isolation evidence. Keep existing native permissions. Use broad approved shell within independently enforced isolation when justified; exact commands or read-only tools for narrower roles. Avoid repeated confirmations using signed scoped delegations for reversible routine work; sensitive authority remains separate. No automatic provider credential or external MCP setup.
+
+For architecture and database governance register the actual narrow `technical_roots`, approved decision IDs, owner grants and relevant independent verifiers; follow [architecture and DBA](ARCHITECTURE.md). No additional profile flag is required. Existing V5.0.1 installs need reviewed migration and new manifest.
 
 For UI projects register the distinct Brand Book, Design System (including shared asset library), components, Storybook and page roots; follow [Design guide](DESIGN.md) for official Figma MCP, Figwright, professional illustration and actual conformance. Existing foundations may be audited, not needlessly rebuilt.
 

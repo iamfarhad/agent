@@ -1,13 +1,13 @@
 ---
 name: software-engineering
-description: Apply when implementing, refactoring, debugging, designing architecture, reviewing maintainability or optimizing CPU, RAM, I/O, latency and complexity. Verify current applicable versions, choose the simplest robust solution, test and measure. Do not use for pure editorial work or override domain approvals.
+description: Apply when implementing, refactoring, debugging, designing code-level internals, reviewing maintainability or optimizing CPU, RAM, I/O, latency and complexity. Verify current applicable versions, choose the simplest robust solution, test and measure. Do not use for pure editorial work or override domain approvals.
 ---
 
 # Software engineering excellence
 
 ## Inputs and discovery
 
-Read exact requirements, approved contracts, local rules, pinned runtime/dependency versions, existing patterns and relevant tests. For material version-sensitive choices consult authoritative current release notes, docs and advisories, record applicability and retrieval date. Do not select preview features or upgrade blindly. Diagnose root cause and compare realistic alternatives for consequential changes. Protect user work and compatibility.
+Read exact requirements, approved contracts, local rules, pinned runtime/dependency versions, existing patterns and relevant tests. For material version-sensitive choices consult authoritative current release notes, docs and advisories, record applicability and retrieval date. Do not select preview features or upgrade blindly. Diagnose root cause and compare realistic alternatives for consequential changes. Protect user work and compatibility. Receive the current Architect fit assessment/System Design for new features or redesign and the DBA data contract when affected. Route material deviations before changing architecture or persistent data; use the relevant typed domain decision and approval. Do not autonomously choose another system design, schema, index or migration.
 
 ## Implement the simplest correct solution
 

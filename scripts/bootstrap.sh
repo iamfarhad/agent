@@ -32,7 +32,7 @@ command -v git >/dev/null 2>&1 || fail 'Install Git first'
 command -v claude >/dev/null 2>&1 || fail 'Install Claude Code and reopen the terminal'
 source_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 master="$source_root/prompts/AI-Agent-Team-Framework-v5.md"
-for path in prompts/AI-Agent-Team-Framework-v5.md prompts/profiles.md prompts/expertise.md prompts/evaluations.md docs/RUNTIME.md docs/DESIGN.md runtime/pyproject.toml templates/agents/software-engineer-lead.md templates/agents/design-lead.md templates/skills/software-engineering/SKILL.md templates/skills/design-system-figma/SKILL.md templates/skills/brand-illustration/SKILL.md; do
+for path in prompts/AI-Agent-Team-Framework-v5.md prompts/profiles.md prompts/expertise.md prompts/evaluations.md docs/RUNTIME.md docs/DESIGN.md docs/ARCHITECTURE.md runtime/pyproject.toml templates/agents/software-engineer-lead.md templates/agents/senior-software-architect.md templates/agents/dba-lead.md templates/agents/design-lead.md templates/skills/software-engineering/SKILL.md templates/skills/system-architecture/SKILL.md templates/skills/system-architecture/references/discovery-handoff.md templates/skills/database-engineering/SKILL.md templates/skills/database-engineering/references/data-design-migration.md templates/skills/design-system-figma/SKILL.md templates/skills/brand-illustration/SKILL.md; do
   [[ -s "$source_root/$path" ]] || fail "Missing framework file: $path"
 done
 grep -Fxq '<!-- END OF BOOTSTRAP SPECIFICATION -->' "$master" || fail 'Master prompt appears incomplete'
@@ -45,7 +45,11 @@ help=$(claude --help) || fail 'Claude Code help check failed'
 [[ "$help" == *--permission-mode* && "$help" == *--add-dir* ]] || fail 'Required CLI flags unavailable; see manual guide'
 printf 'Claude Code: %s\nTarget: %s\nProfile hint: %s\nMaster: %s\n' "$version" "$target" "$profile" "$master"
 if command -v agentctl >/dev/null 2>&1; then
-  printf 'Runtime: '; agentctl --version || fail 'agentctl version check failed'
+  runtime_version=$(agentctl --version) || fail 'agentctl version check failed'
+  printf 'Runtime: %s\n' "$runtime_version"
+  if [[ "$runtime_version" != 5.1.0 ]]; then
+    printf '%s\n' 'Note: runtime version differs from this V5.1.0 source. Review and reinstall the matching runtime before governed use.' >&2
+  fi
 else
   printf '%s\n' 'Note: agentctl not on PATH. Install the reviewed runtime separately before activating governed mode (docs/RUNTIME.md).'
 fi
@@ -53,7 +57,7 @@ if ! git -C "$target" rev-parse --verify HEAD >/dev/null 2>&1; then printf '%s\n
 if ! git -C "$target" remote get-url origin >/dev/null 2>&1; then printf '%s\n' 'Note: no origin; local-only work supported.' >&2; fi
 if [[ -n $(git --no-optional-locks -C "$target" status --porcelain --untracked-files=normal) ]]; then printf '%s\n' 'Warning: preserve existing local changes.' >&2; fi
 if [[ "$check" -eq 1 ]]; then printf '%s\n' 'Preflight passed. No runtime, model, permission or domain evaluation has been established.'; exit 0; fi
-instruction="Read the entire master at \"$master\" and its profiles, expertise, evaluations, runtime/design documentation and applicable templates in the reviewed source directory. Use the active V5 specification. Requested profile hint: $profile. Treat the current working directory as the owner-selected target. Discover actual project and capabilities; propose a read-only implementation/migration plan including the local runtime and required operator actions. Do not edit files, change settings, create branches, install dependencies, configure MCP, push, publish, spend, contact external parties or execute live actions until authorized. Wait for my local plan approval. Separate approval is required for remote integration, live actions and model evaluation costs. Treat the framework source as read-only. Report in my established/requested language."
+instruction="Read the entire master at \"$master\" and its profiles, expertise, evaluations, runtime/design/architecture documentation and applicable templates in the reviewed source directory. Use the active V5 specification. Requested profile hint: $profile. Treat the current working directory as the owner-selected target. Discover actual project and capabilities; propose a read-only implementation/migration plan including the local runtime and required operator actions. Do not edit files, change settings, create branches, install dependencies, configure MCP, push, publish, spend, contact external parties or execute live actions until authorized. Wait for my local plan approval. Separate approval is required for remote integration, live actions and model evaluation costs. Treat the framework source as read-only. Report in my established/requested language."
 printf '%s\n' 'Starting Claude Code in plan mode; review trust and permission prompts.'
 cd -- "$target"
 exec claude "$instruction" --permission-mode plan --add-dir "$source_root"

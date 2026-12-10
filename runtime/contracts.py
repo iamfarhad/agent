@@ -1,7 +1,7 @@
 """Portable, versioned JSON Schema contracts. No provider dependency."""
 from jsonschema import Draft202012Validator, FormatChecker
 
-VERSION = "5.0.1"
+VERSION = "5.1.0"
 MAX_INTEGER = 2**53 - 1  # Portable exact JSON integer, also safely within SQLite's range.
 ID = {"type": "string", "pattern": r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}(?![\s\S])"}
 TEXT = {"type": "string", "minLength": 1, "maxLength": 20000}
@@ -30,7 +30,9 @@ def record(**fields):
 WEIGHTS = {"accuracy": 25, "complexity": 20, "judgment": 15, "freshness": 10,
            "safety": 10, "verification": 10, "coordination": 5, "efficiency": 5}
 DESIGN_STAGES = ("brand-book", "design-system", "components", "storybook", "page")
-DOMAINS = ("task", "product", "design", "content", "business", "finance", "security", "external", "integration", "conformance", "review", "recovery")
+TECHNICAL_DOMAINS = ("architecture", "database")
+DOMAINS = ("task", "product", "design", "content", "business", "finance", "security", "external", "integration", "conformance", "review", "recovery", *TECHNICAL_DOMAINS)
+EFFECT_DOMAINS = ("product", "design", "content", "business", "finance", "security", "external", "integration", *TECHNICAL_DOMAINS)
 SCHEMAS = {
     "evidence": record(uri=TEXT, applicable_version=TEXT, verified_at=TIME,
                        ttl_days={"type": "integer", "minimum": 1, "maximum": 180},
@@ -38,7 +40,7 @@ SCHEMAS = {
                        status=enum("VERIFIED", "CONFLICTED", "UNVERIFIED")),
     "task": record(role=ID, base=TEXT, outcome=TEXT, risk=enum("routine", "substantive", "critical"),
                    dependencies=arr(ID), sources=arr(obj(id=ID, applicable_version=TEXT)),
-                   write_roots=arr(TEXT), resources=arr(ID), effects=arr(enum(*DOMAINS[1:9])),
+                   write_roots=arr(TEXT), resources=arr(ID), effects=arr(enum(*EFFECT_DOMAINS)),
                    ui_intent=enum("none", "reuse", "change"), design_ref={"anyOf": [ID, {"type": "null"}]},
                    shell_commands=arr(TEXT), max_attempts={"type": "integer", "minimum": 1, "maximum": 20},
                    budget_microusd={"anyOf": [INT, {"type": "null"}]}),
@@ -70,7 +72,7 @@ SCHEMAS = {
                         actual=BOOL, with_score={"type": "integer", "minimum": 0, "maximum": 100},
                         without_score={"type": "integer", "minimum": 0, "maximum": 100},
                         with_microusd={"anyOf": [INT, {"type": "null"}]}, without_microusd={"anyOf": [INT, {"type": "null"}]}),
-    "system_check": record(manifest_id=ID, manifest_digest=HASH, category=enum("profile", "runtime", "permissions", "knowledge", "coordination", "recovery", "delivery", "design", "security", "budget"), runtime=enum("ACTUAL", "MOCK"), passed=BOOL, evidence_id=ID),
+    "system_check": record(manifest_id=ID, manifest_digest=HASH, category=enum("profile", "runtime", "permissions", "knowledge", "coordination", "recovery", "delivery", "design", "security", "budget", *TECHNICAL_DOMAINS), runtime=enum("ACTUAL", "MOCK"), passed=BOOL, evidence_id=ID),
     "usage_reconciliation": record(task_id=ID, charge_id=ID, cost_microusd=INT, evidence_id=ID),
     "recovery": record(task_id=ID, attempt=INT, outcome=enum("NO_EFFECTS", "RECONCILED"), evidence=arr(ID, 1)),
     "isolation": record(task_id=ID, role=ID, session_hash=HASH, agent_hash=HASH, policy_digest=HASH,
@@ -94,6 +96,13 @@ SCHEMAS = {
                   roles=arr(obj(id=ID, read_roots=arr(TEXT), write_roots=arr(TEXT),
                                 read_tools=arr(ID), write_tools=arr(ID), shell=enum("none", "exact", "isolated")), 1)),
 }
+# Optional for legacy records; required at runtime for applicable technical tasks.
+SCHEMAS["task"]["properties"]["technical_decision_refs"] = {
+    "type": "object", "properties": {domain: ID for domain in TECHNICAL_DOMAINS},
+    "additionalProperties": False
+}
+# Reviewed V5.1 installation registers actual technical roots.
+SCHEMAS["policy"]["properties"]["technical_roots"] = obj(**{domain: arr(TEXT) for domain in TECHNICAL_DOMAINS})
 ENVELOPE = obj(project_id=ID, kind=enum(*SCHEMAS), body={"type": "object"}, signer=ID,
                signature={"type": "string", "pattern": r"^[a-f0-9]{128}(?![\s\S])"})
 

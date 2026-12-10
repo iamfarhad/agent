@@ -16,6 +16,8 @@ For time-sensitive claims retain actual artifact bytes, URI, source version/regi
 | Business | Auditable unit economics, packaging/pricing, provider/market comparison, cost/cash/downside sensitivity and authority; no invented legal/financial claims. |
 | Design | Original brand-specific UX/UI, research, accessible complete flows, native editable Figma and Figwright, design-system-first and executable Storybook conformance, professional illustration and visual assets, actual rendered verification. |
 | Marketing/content/SEO/social | Evidence-based audience/funnel, current platform and claims, localization, search intent/indexing, channel-native drafts, retention and honest measurement. |
+| System architecture | Business-driven discovery, high-value questions, quality attributes, system boundaries and topology, stack tradeoffs, C4/ADR, capacity/failure/cost and evolutionary rollout, architecture-to-engineering handoff. |
+| Database engineering | Actual engine/version, ERD/data invariants, physical model, constraints/indexes/query plans, locking/isolation, measured CPU/RAM/I/O/latency, migrations/backfill/compatibility, recovery and independent data conformance. |
 | Software engineering | Actual stack, current applicable idioms, architecture, minimal readable/testable code, SOLID where relevant, CPU/RAM/I/O/latency measurement, security, concurrency, compatibility and rollback. |
 | Review/QA/security/platform/data | Independent adversarial judgment, threat/failure model, real tests, false-positive control, reproducible measurements, ownership and operational consequences. |
 

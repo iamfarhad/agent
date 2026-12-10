@@ -25,7 +25,7 @@ def pub(key):
 
 
 @pytest.fixture
-def world(tmp_path):
+def world(tmp_path, request):
     root = tmp_path / 'project'
     root.mkdir()
     subprocess.run(['git', 'init', '-q', str(root)], check=True)
@@ -33,6 +33,10 @@ def world(tmp_path):
         (root / name).mkdir(parents=True, exist_ok=True)
     for name in ['src/code.py', 'src/other.py', 'ui/button.tsx', 'ui/other.tsx', 'design/brand.md', 'design/tokens.json', 'design/assets/empty-state.svg', 'components/button.tsx', 'storybook/button.stories.tsx', '.claude/agents/engineer.md', '.claude/agents/reviewer.md', '.claude/agents/design-lead.md', '.claude/skills/example/SKILL.md']:
         (root / name).write_text('fixture\n')
+    if getattr(request, 'param', False):
+        (root/'src/architecture').mkdir(); (root/'src/migrations').mkdir()
+        (root/'src/architecture/adr.md').write_text('fixture architecture\n')
+        (root/'src/migrations/schema.sql').write_text('fixture schema\n')
     subprocess.run(['git', '-C', str(root), 'add', '.'], check=True)
     subprocess.run(['git', '-C', str(root), '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'fixture'], check=True)
     keys = {k: Ed25519PrivateKey.generate() for k in ['owner', 'designer', 'reviewer', 'author']}
@@ -43,6 +47,12 @@ def world(tmp_path):
                 'write_tools': ['Edit', 'Write', 'Bash'] if writes else [], 'shell': shell}
     policy = dict(version=1, project_id='fixture', root=str(root), keys=[dict(id=k, role={'owner':'owner','designer':'design-lead','reviewer':'reviewer','author':'engineer'}[k], public_key=pub(v), grants=grants[k]) for k,v in keys.items()],
                   protected_roots=['.claude'], secret_patterns=['.env', '*.pem'], ui_roots=['ui'], foundation_roots={'brand-book':['design/brand.md'],'design-system':['design/tokens.json','design/assets'],'components':['components'],'storybook':['storybook']}, roles=[role('orchestrator', ['.'], ['Read','Agent','WebSearch']), role('engineer', ['src','ui','design','components','storybook'], shell='exact'), role('reviewer', []), role('design-lead', [])])
+    if getattr(request, 'param', False):
+        policy['technical_roots']={'architecture':['src/architecture'], 'database':['src/migrations']}
+        for id, role, domain in [('architect','senior-software-architect','architecture'),('dba','dba-lead','database')]:
+            keys[id]=Ed25519PrivateKey.generate()
+            policy['keys'].append(dict(id=id,role=role,public_key=pub(keys[id]),grants=['decision:'+domain,'approval:'+domain]))
+        next(k for k in policy['keys'] if k['id']=='author')['grants'].append('approval:database')
     c = Controller.initialize(tmp_path / 'state', policy)
     def put(kind, body, who=None, artifact=None):
         env = sign_record(keys[who], policy['project_id'], kind, body, who) if who else None
@@ -473,6 +483,7 @@ def test_offline_import_is_atomic_on_conflicting_id(world):
     finally: c.db.close()
 
 
+@pytest.mark.parametrize('world', [False, True], indirect=True)
 def test_release_positive_and_integration_approval(world):
     # Synthetic signatures and artifacts exercise the controller, NOT a live model qualification.
     w=world; w.evidence(); w.task(); w.approve('task','t1'); w.execute(); w.move('t1','EXECUTING','VALIDATING'); w.move('t1','VALIDATING','REVIEWING')
@@ -487,6 +498,10 @@ def test_release_positive_and_integration_approval(world):
     with pytest.raises(GateError,match='system evaluations'): w.c.release_gate('release')
     for cat in ['profile','runtime','permissions','knowledge','coordination','recovery','delivery','security','budget','design']:
         ev='system-evidence-'+cat; w.evidence(ev); w.put('system_check',rec('system-'+cat,manifest_id=m['id'],manifest_digest=digest(m),category=cat,runtime='ACTUAL',passed=True,evidence_id=ev),'reviewer')
+    if w.policy.get('technical_roots'):
+        with pytest.raises(GateError,match='system evaluations'): w.c.release_gate('release')
+        for cat in ['architecture','database']:
+            ev='system-evidence-'+cat; w.evidence(ev); w.put('system_check',rec('system-'+cat,manifest_id=m['id'],manifest_digest=digest(m),category=cat,runtime='ACTUAL',passed=True,evidence_id=ev),'reviewer')
     with pytest.raises(GateError,match='review approval'): w.c.release_gate('release')
     w.approve('release','release','review','reviewer',suffix='-independent')
     assert w.c.release_gate('release')['status']=='GATE_PASSED'
@@ -502,7 +517,7 @@ def test_source_templates_and_relative_document_links():
     root = Path(__file__).resolve().parents[1]
     agents = sorted((root / 'templates/agents').glob('*.md'))
     skills = sorted((root / 'templates/skills').glob('*/SKILL.md'))
-    assert len(agents) == len(skills) == 15
+    assert len(agents) == len(skills) == 17
     names = set()
     for p in agents + skills:
         content = p.read_text(encoding='utf-8')
@@ -512,9 +527,113 @@ def test_source_templates_and_relative_document_links():
         names.add(match[1])
         assert not re.search(r'(?m)^\s*```!|!`', content), p
         assert content.count('\n---\n') == 1, p
-    docs = [*root.glob('*.md'), *(root / 'docs').glob('*.md'), *(root / 'prompts').glob('*.md'), root / 'templates/README.md']
+    docs = [*root.glob('*.md'), *(root / 'docs').glob('*.md'), *(root / 'prompts').glob('*.md'), root / 'templates/README.md', *skills, *(root / 'templates/skills').glob('*/references/*.md')]
     for p in docs:
         for link in re.findall(r'\]\(([^)\s]+)\)', p.read_text(encoding='utf-8')):
             if re.match(r'^[a-zA-Z][a-zA-Z0-9+.-]*:|^#', link):
                 continue
             assert (p.parent / link.split('#')[0]).exists(), (p, link)
+
+
+# Synthetic checks of the controller; not actual architect/DBA expertise or a live database.
+def technical_decision(w, domain, task='t1', identifier=None, evidence=None, status='APPROVED', who=None):
+    return w.put('decision',rec(identifier or 'decision-'+domain,task_id=task,domain=domain,status=status,
+        options=['existing baseline','approved scoped change'],rationale='Reviewed fixture decision',
+        evidence=['e1'] if evidence is None else evidence,resolves=[]),who or {'architecture':'architect','database':'dba'}[domain])
+
+
+@pytest.mark.parametrize('world', [True], indirect=True)
+def test_technical_root_inference_and_both_domains(world):
+    w=world; w.evidence()
+    # Broad parent scope must not conceal a controlled database or architecture subtree.
+    with pytest.raises(GateError,match='Technical decision refs'):
+        w.task(write_roots=['src'])
+    t=w.task(write_roots=['src'],sources=[{'id':'e1','applicable_version':'v1'}],technical_decision_refs={'architecture':'decision-architecture','database':'decision-database'})
+    assert w.c.technical_domains(t)=={'architecture','database'}
+    w.approve('task','t1'); w.approve('task','t1','architecture','architect'); w.approve('task','t1','database','dba')
+    w.move('t1','CREATED','DISCOVERY'); w.move('t1','DISCOVERY','AWAITING_APPROVAL')
+    assert w.c.authorize_tool(w.event(tool='Read',tool_input={'file_path':'src/migrations/schema.sql'})) is None
+    with pytest.raises(GateError,match='approved architecture decision'): w.move('t1','AWAITING_APPROVAL','APPROVED')
+    technical_decision(w,'architecture')
+    with pytest.raises(GateError,match='approved database decision'): w.move('t1','AWAITING_APPROVAL','APPROVED')
+    technical_decision(w,'database')
+    w.move('t1','AWAITING_APPROVAL','APPROVED'); w.move('t1','APPROVED','EXECUTING'); w.c.bind('session','engineer','t1','worker')
+    assert w.c.authorize_tool(w.event(tool_input={'file_path':'src/migrations/schema.sql'}))=='t1'
+    assert w.c.authorize_tool(w.event(tool_input={'file_path':'src/architecture/adr.md'}))=='t1'
+
+
+@pytest.mark.parametrize('world', [True], indirect=True)
+def test_technical_effect_outside_roots_cannot_use_routine_delegation(world):
+    w=world; w.evidence(); w.put('delegation',rec('grant',role='engineer',risks=['routine'],write_roots=['src'],resources=[],shell_commands=['pytest -q'],reuse_design=False,max_attempts=2,budget_microusd=1000000,expires_at=(now()+dt.timedelta(days=1)).isoformat()),'owner')
+    w.task(effects=['database'],sources=[{'id':'e1','applicable_version':'v1'}],technical_decision_refs={'database':'decision-database'})
+    technical_decision(w,'database'); w.move('t1','CREATED','DISCOVERY'); w.move('t1','DISCOVERY','AWAITING_APPROVAL')
+    with pytest.raises(GateError,match='approval'): w.move('t1','AWAITING_APPROVAL','APPROVED')
+    w.approve('task','t1'); w.approve('task','t1','database','dba'); w.move('t1','AWAITING_APPROVAL','APPROVED')
+
+
+@pytest.mark.parametrize('world', [True], indirect=True)
+def test_technical_decision_revocation_and_exact_id_binding(world):
+    w=world; w.evidence(); t=w.task(write_roots=['src/migrations/schema.sql'],sources=[{'id':'e1','applicable_version':'v1'}],technical_decision_refs={'database':'decision-database'})
+    w.approve('task','t1'); w.approve('task','t1','database','dba'); technical_decision(w,'database'); w.execute(); w.c.bind('session','engineer','t1','worker')
+    d=w.c.get('decision','decision-database'); w.put('revocation',rec('revoked-database',target_kind='decision',target_id=d['id'],target_digest=digest(d),reason='superseded'),'owner')
+    technical_decision(w,'database',identifier='replacement-database')
+    with pytest.raises(GateError,match='bound current approved database decision'): w.c.authorize_tool(w.event(tool_input={'file_path':'src/migrations/schema.sql'}))
+
+
+@pytest.mark.parametrize('world', [True], indirect=True)
+def test_technical_evidence_scope_and_authority(world):
+    w=world; w.evidence(); w.evidence('other'); w.task(effects=['architecture'],sources=[{'id':'e1','applicable_version':'v1'}],technical_decision_refs={'architecture':'decision-architecture'})
+    with pytest.raises(GateError,match='Signer lacks authority'): technical_decision(w,'architecture',who='dba')
+    technical_decision(w,'architecture',evidence=['other']); w.approve('task','t1'); w.approve('task','t1','architecture','architect')
+    with pytest.raises(GateError,match='bound to the task sources'): w.c.task_gate(w.c.get('task','t1'))
+    w.task('t2',effects=['database'],sources=[{'id':'e1','applicable_version':'wrong-version'}],technical_decision_refs={'database':'decision-db2'})
+    technical_decision(w,'database',task='t2',identifier='decision-db2')
+    with pytest.raises(GateError,match='version mismatch'): w.c.task_gate(w.c.get('task','t2'))
+    w.evidence('stale-db',at=now()-dt.timedelta(days=2),volatility='volatile')
+    w.task('t3',effects=['database'],sources=[{'id':'stale-db','applicable_version':'v1'}],technical_decision_refs={'database':'decision-db3'})
+    with pytest.raises(GateError,match='stale'):
+        technical_decision(w,'database',task='t3',identifier='decision-db3',evidence=['stale-db'])
+    with pytest.raises(GateError,match='stale'): w.c.task_gate(w.c.get('task','t3'))
+
+
+@pytest.mark.parametrize('world', [True], indirect=True)
+def test_technical_completion_requires_independent_domain_review(world):
+    w=world; w.evidence(); w.task(write_roots=['src/migrations/schema.sql'],sources=[{'id':'e1','applicable_version':'v1'}],technical_decision_refs={'database':'decision-database'})
+    technical_decision(w,'database'); w.approve('task','t1'); w.approve('task','t1','database','dba'); w.execute(); w.move('t1','EXECUTING','VALIDATING'); w.move('t1','VALIDATING','REVIEWING')
+    w.put('result',rec('db-result',task_id='t1',status='DONE',candidate=candidate(w.root),summary='fixture migration',artifacts=['src/migrations/schema.sql'],candidate_files=[],checks=['e1'],residual_risks=[]))
+    w.approve('result','db-result','review','reviewer')
+    with pytest.raises(GateError,match='database approval'): w.move('t1','REVIEWING','COMPLETED',result_id='db-result')
+    w.approve('result','db-result','database','author')
+    with pytest.raises(GateError,match='database approval'): w.move('t1','REVIEWING','COMPLETED',result_id='db-result')
+    w.approve('result','db-result','database','dba',suffix='-independent')
+    assert w.move('t1','REVIEWING','COMPLETED',result_id='db-result')['state']=='COMPLETED'
+
+
+def test_technical_policy_validation_and_legacy_compatibility(world):
+    w=world; w.task(); assert w.c.technical_domains(w.c.get('task','t1'))==set()
+    for path in ['.', '../other']:
+        policy={**w.policy,'technical_roots':{'architecture':[path],'database':[]}}
+        with pytest.raises(GateError): Controller.initialize(w.tmp/'bad-state',policy)
+    with pytest.raises(ValidationError): validate('policy',{**w.policy,'technical_roots':{'architecture':[],'bogus':[]}})
+
+
+@pytest.mark.parametrize('world', [True], indirect=True)
+def test_inferred_database_scope_denies_reusable_delegation_and_conflicting_decision(world):
+    w=world; w.evidence(); w.put('delegation',rec('grant',role='engineer',risks=['routine'],write_roots=['src'],resources=[],shell_commands=['pytest -q'],reuse_design=False,max_attempts=2,budget_microusd=1000000,expires_at=(now()+dt.timedelta(days=1)).isoformat()),'owner')
+    t=w.task(write_roots=['src/migrations/schema.sql'],sources=[{'id':'e1','applicable_version':'v1'}],technical_decision_refs={'database':'decision-database'})
+    technical_decision(w,'database'); w.approve('task','t1','database','dba')
+    with pytest.raises(GateError,match='task approval'): w.c.task_gate(t)
+    w.approve('task','t1'); w.c.task_gate(t)
+    technical_decision(w,'database',identifier='conflicting-database')
+    with pytest.raises(GateError,match='Exactly one bound'): w.c.task_gate(t)
+
+
+@pytest.mark.parametrize('world', [True], indirect=True)
+def test_current_technical_evidence_expires_during_execution(world, monkeypatch):
+    w=world; w.evidence(volatility='volatile'); w.task(write_roots=['src/migrations/schema.sql'],sources=[{'id':'e1','applicable_version':'v1'}],technical_decision_refs={'database':'decision-database'})
+    technical_decision(w,'database'); w.approve('task','t1'); w.approve('task','t1','database','dba'); w.execute(); w.c.bind('session','engineer','t1','worker')
+    future=now()+dt.timedelta(days=2)
+    monkeypatch.setattr('controller.now',lambda:future)
+    with pytest.raises(GateError,match='stale'): w.c.authorize_tool(w.event(tool_input={'file_path':'src/migrations/schema.sql'}))
+    # Read-only discovery remains available; stale evidence only blocks dependent mutation.
+    assert w.c.authorize_tool(w.event(tool='Read',tool_input={'file_path':'src/migrations/schema.sql'}))=='t1'
