@@ -1,8 +1,8 @@
-# AI Agent Team Framework — V5.1.0
+# AI Agent Team Framework — V5.1.1
 
 A project-agnostic framework for building a senior/principal-caliber Claude Code team, now with an executable **local control plane**. It discovers the target stack, business, policies, tools and skill gaps before generating project-specific specialists. Strong reasoning and rich authorized tools remain available: minimize duplicate context, needless calls and avoidable code, not model intelligence.
 
-[فارسی](README.fa.md) · [Install](docs/INSTALL.md) · [Runtime](docs/RUNTIME.md) · [Design/Figma](docs/DESIGN.md) · [System Design/DBA](docs/ARCHITECTURE.md) · [Usage](docs/USAGE.md) · [V5 specification](prompts/AI-Agent-Team-Framework-v5.md)
+[فارسی](README.fa.md) · [Install](docs/INSTALL.md) · [Runtime](docs/RUNTIME.md) · [Design/Figma](docs/DESIGN.md) · [System Design/DBA](docs/ARCHITECTURE.md) · [Usage](docs/USAGE.md) · [V5 specification](prompts/AI-Agent-Team-Framework-v5.md) · [5.1.1 review](docs/REVIEW-5.1.1.md)
 
 > The repository ships tested controller code, typed contracts, templates and a bootstrap launcher. It does not ship a prequalified live team, universal sandbox, or a zero-configuration autonomous executor. Actual Claude Code, MCP, permission, specialist and cost evaluations must run in each target before readiness is declared. Observe mode records, not enforces. Governed hooks require Claude Code 2.1.332+ with verified runtime support and trusted external state. Strong isolation is required for adversarial workloads.
 
@@ -48,7 +48,8 @@ Role and skill discovery stays adaptive. Profiles: `auto`, `core`, `full`, `fint
 - `templates/`: [adaptive role and skill catalog](templates/README.md) to adapt after discovery (not global installs).
 - `prompts/`: V5 bootstrap and companion profiles, expertise and evaluations. Prior releases are historical.
 - `examples/`: policy template and generated JSON Schema. Example public keys are deliberately invalid placeholders until replaced by trusted operator keys.
-- `tests/`, `scripts/`: local deterministic regression tests and launcher. No actual model call in offline source tests.
+- `tests/`, `scripts/`: local deterministic regression tests, complete bootstrap dependency inventory and launcher. No actual model call in offline source tests.
+- `.github/workflows/ci.yml`: offline regression checks on Linux and macOS (hosted run results are separate from local evidence).
 - `docs/`: install, runtime operations, design and usage.
 
 Use a trusted checkout. Read [runtime limitations](docs/RUNTIME.md#security-and-power), not just the feature table. A signed receipt proves provenance/integrity against trusted keys, not semantic truth; domain quality and real permissions require independent actual verification. No code/token saving, principal score, Figma capability or security isolation is claimed for a project before measured evidence.

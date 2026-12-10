@@ -5,8 +5,11 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/project with spaces" "$tmp/greenfield" "$tmp/non-git" "$tmp/source/scripts"
-for path in prompts docs templates runtime; do cp -R "$root/$path" "$tmp/source/"; done
-cp "$root/scripts/bootstrap.sh" "$tmp/source/scripts/"
+while IFS= read -r path; do
+  mkdir -p "$tmp/source/$(dirname "$path")"
+  cp "$root/$path" "$tmp/source/$path"
+done < "$root/scripts/source-files.txt"
+cp "$root/scripts/bootstrap.sh" "$root/scripts/source-files.txt" "$tmp/source/scripts/"
 export CAPTURE="$tmp/capture"
 cat > "$tmp/bin/claude" <<'MOCK'
 #!/usr/bin/env bash
@@ -31,6 +34,9 @@ for profile in auto core full fintech growth enterprise ecommerce saas mobile li
   grep -q 'Preflight passed' "$tmp/check"
 done
 [[ ! -e "$CAPTURE" ]]
+# An ambient GIT_DIR / GIT_WORK_TREE must not select a different repository.
+GIT_DIR="$tmp/greenfield/.git" GIT_WORK_TREE="$tmp/greenfield" bash "$script" --check "$target" > "$tmp/check" 2>&1
+grep -Fxq "Target: $(cd "$target" && pwd -P)" "$tmp/check"
 bash "$script" --check "$tmp/greenfield" > "$tmp/check" 2>&1
 grep -q 'no initial commit' "$tmp/check"
 mkdir -p "$target/nested"
@@ -63,6 +69,14 @@ mv "$tmp/architect" "$tmp/source/templates/agents/senior-software-architect.md"
 mv "$tmp/source/templates/skills/database-engineering/references/data-design-migration.md" "$tmp/dba-reference"
 reject --check "$target"
 mv "$tmp/dba-reference" "$tmp/source/templates/skills/database-engineering/references/data-design-migration.md"
+for path in runtime/controller.py templates/agents/code-reviewer.md templates/skills/technical-seo/SKILL.md examples/contracts.schema.json; do
+  mv "$tmp/source/$path" "$tmp/missing-file"
+  reject --check "$target"
+  mv "$tmp/missing-file" "$tmp/source/$path"
+done
+mv "$tmp/source/scripts/source-files.txt" "$tmp/source-list"
+reject --check "$target"
+mv "$tmp/source-list" "$tmp/source/scripts/source-files.txt"
 printf '%s\n' '# incomplete' > "$tmp/source/prompts/AI-Agent-Team-Framework-v5.md"
 reject --check "$target"
 [[ -z $(git -C "$target" status --porcelain) ]]

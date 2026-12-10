@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import shutil
 import subprocess
 import uuid
 
@@ -263,10 +264,16 @@ class Controller:
         cls.validate_policy(state, policy)
         state = Path(state).resolve()
         state.mkdir(mode=0o700, parents=True, exist_ok=False)
-        (state / "objects").mkdir(mode=0o700)
-        private_write(state / "policy.json", canonical(policy))
-        private_write(state / "state.sqlite3", b"")
-        return cls(state, _initialize=True)
+        try:
+            (state / "objects").mkdir(mode=0o700)
+            private_write(state / "policy.json", canonical(policy))
+            private_write(state / "state.sqlite3", b"")
+            return cls(state, _initialize=True)
+        except BaseException:
+            # Never remove pre-existing state: mkdir above must have succeeded.
+            # A failed first initialization must not masquerade as usable state.
+            shutil.rmtree(state)
+            raise
 
     @contextlib.contextmanager
     def tx(self):
@@ -354,7 +361,7 @@ class Controller:
                 return body
             require(self.db.execute("SELECT 1 FROM records WHERE id=?", (body["id"],)).fetchone() is None, "Record IDs must be globally unique")
             if kind == "revocation":
-                require(body["target_kind"] in ("approval", "delegation", "evidence", "decision", "manifest", "release", "recovery", "foundation_receipt", "design", "isolation"), "Record type cannot be revoked; preserve evaluation history")
+                require(body["target_kind"] in ("approval", "delegation", "evidence", "decision", "manifest", "release", "recovery", "foundation_receipt", "design", "isolation", "usage_reconciliation"), "Record type cannot be revoked; preserve evaluation history")
                 require(digest(self.get(body["target_kind"], body["target_id"])) == body["target_digest"], "Revocation target mismatch")
             if kind == "evidence":
                 require(artifact is not None, "Evidence requires actual local artifact bytes")
@@ -510,9 +517,32 @@ class Controller:
                 continue
         return False
 
-    def blockers(self, task):
+    def blockers(self, task, checked=None, visiting=None):
+        # Revalidate completed prerequisites, not just their historical state flag.
+        # Cache within this gate call only; approvals can expire or be revoked later.
+        checked = set() if checked is None else checked
+        visiting = {task["id"]} if visiting is None else visiting
+
+        def dependency(dep):
+            require(dep not in visiting, "Active dependency/handoff cycle: " + dep)
+            if dep in checked:
+                return
+            state = self.task_state(dep)
+            require(state["state"] == "COMPLETED" and state["result_id"], "Dependency incomplete: " + dep)
+            prerequisite = self.get("task", dep)
+            visiting.add(dep)
+            try:
+                self.task_gate(prerequisite, _checked=checked, _visiting=visiting)
+                # A downstream task can change other files; the old full-project
+                # candidate need not still be identical. Recheck its attestation,
+                # sources and authority, not the unrelated downstream diff.
+                self.result_gate(prerequisite, state["result_id"], check_candidate=False)
+            finally:
+                visiting.remove(dep)
+            checked.add(dep)
+
         for dep in task["dependencies"]:
-            require(self.task_state(dep)["state"] == "COMPLETED", "Dependency incomplete: " + dep)
+            dependency(dep)
         for kind in ("handoff", "conflict", "feedback"):
             for item, _ in self.records(kind, task_id=task["id"]):
                 if kind == "feedback" and item["severity"] != "critical":
@@ -520,6 +550,7 @@ class Controller:
                 if kind != "feedback" and not item["blocking"]:
                     continue
                 if kind == "handoff" and self.task_state(item["to_task"])["state"] == "COMPLETED":
+                    dependency(item["to_task"])
                     continue
                 require(self.resolved(item), "Unresolved " + kind + ": " + item["id"])
 
@@ -628,10 +659,10 @@ class Controller:
                 require(ref in sources, "Technical decision evidence must be bound to the task sources")
                 self.fresh(ref, sources[ref])
 
-    def task_gate(self, task, check_base=False, check_budget=False):
+    def task_gate(self, task, check_base=False, check_budget=False, *, _checked=None, _visiting=None):
         if check_base:
             require(task["base"] == head(self.root), "Task base changed; create a reviewed replacement task")
-        self.blockers(task)
+        self.blockers(task, _checked, _visiting)
         for source in task["sources"]:
             self.fresh(source["id"], source["applicable_version"])
         require(task["risk"] != "critical" or task["sources"], "Critical task requires evidence")
@@ -656,10 +687,43 @@ class Controller:
     def pending_calls(self, task_id):
         return [dict(row) for row in self.db.execute("SELECT id AS call_hash,started FROM calls WHERE task=? AND mutation=1 ORDER BY started", (task_id,))]
 
+    def recovery_gate(self, state):
+        records = [r for r, _ in self.records("recovery", task_id=state["id"]) if r["attempt"] == state["attempts"]]
+        require(records, "Unknown/external outcome must be reconciled for this attempt")
+        for ref in records[-1]["evidence"]:
+            self.fresh(ref)
+
+    def holds_scope(self, state):
+        if state["state"] in ("EXECUTING", "VALIDATING", "REVIEWING") or self.pending_calls(state["id"]):
+            return True
+        if state["uncertain"]:
+            try:
+                self.recovery_gate(state)
+            except GateError:
+                return True
+        return False
+
+    def check_conflicts(self, task):
+        # Uncertain or unfinished operations keep their scope reserved until
+        # reconciliation. Recheck at mutation time as recovery can be revoked.
+        for row in self.db.execute("SELECT * FROM tasks WHERE id<>? AND (state IN ('EXECUTING','VALIDATING','REVIEWING') OR uncertain=1 OR id IN (SELECT task FROM calls WHERE mutation=1))", (task["id"],)):
+            other = self.get("task", row["id"])
+            resource_conflict = bool(set(task["resources"]) & set(other["resources"]))
+            path_conflict = any(within(a, [b]) or within(b, [a]) for a in task["write_roots"] for b in other["write_roots"])
+            if (resource_conflict or path_conflict) and self.holds_scope(dict(row)):
+                require(not resource_conflict, "Exclusive resource conflict")
+                require(not path_conflict, "Overlapping worker write scopes")
+
     def budget(self, task):
         cap = task["budget_microusd"]
         costs = [row[0] for row in self.db.execute("SELECT cost FROM usage WHERE task=?", (task["id"],))]
-        resolved = [r for r, _ in self.records("usage_reconciliation", task_id=task["id"])]
+        resolved = []
+        for r, _ in self.records("usage_reconciliation", task_id=task["id"]):
+            try:
+                self.fresh(r["evidence_id"])
+            except GateError:
+                continue  # Keep the original charge unknown until re-attested.
+            resolved.append(r)
         total, unknown = sum(c for c in costs if c is not None) + sum(r["cost_microusd"] for r in resolved), costs.count(None) - len(resolved)
         return {"recorded_microusd": total, "unknown_charges": unknown, "cap_microusd": cap,
                 "exhausted": cap is not None and (unknown > 0 or total >= cap)}
@@ -676,7 +740,7 @@ class Controller:
                 self.db.execute("INSERT INTO usage VALUES(?,?,?)", (identifier, task_id, cost))
         return self.budget(self.get("task", task_id))
 
-    def result_gate(self, task, result_id):
+    def result_gate(self, task, result_id, *, check_candidate=True):
         result = self.get("result", result_id)
         require(result["task_id"] == task["id"] and result["status"] in ("DONE", "NO_CHANGE"), "No successful task result")
         for path in result["artifacts"]:
@@ -686,7 +750,12 @@ class Controller:
             require(result["candidate_files"] and set(result["artifacts"]) <= set(result["candidate_files"]), "Local result requires common reviewed inventory including its artifacts")
         else:
             require(not result["candidate_files"], "Git result uses the complete Git candidate, not an explicit subset")
-        require(result["candidate"] == candidate(self.root, result["candidate_files"]), "Result candidate changed")
+        if check_candidate:
+            require(result["candidate"] == candidate(self.root, result["candidate_files"]), "Result candidate changed")
+        budget = self.budget(task)
+        if budget["cap_microusd"] is not None:
+            require(budget["unknown_charges"] == 0 and budget["recorded_microusd"] <= budget["cap_microusd"],
+                    "Final recorded budget exceeds cap or has unknown charges; reconcile before completion")
         require(result["checks"], "No actual check evidence")
         for ref in result["checks"]:
             self.fresh(ref)
@@ -714,14 +783,12 @@ class Controller:
             task = self.get("task", task_id)
             require(state["state"] == expected and target in TRANSITIONS[expected], "Invalid or stale state transition")
             attempts = state["attempts"]
+            require(not uncertain or attempts > 0, "Uncertain effects require a started execution attempt")
             inflight = self.db.execute("SELECT 1 FROM calls WHERE task=? AND mutation=1 LIMIT 1", (task_id,)).fetchone()
             require(not inflight or (target in ("FAILED", "BLOCKED") and uncertain), "Pending mutating tool; wait for its result or mark uncertain for reconciliation")
             if (target == "DISCOVERY" and expected in ("FAILED", "BLOCKED")) or (target == "CANCELLED" and state["attempts"] > 0):
-                if state["uncertain"] or "external" in task["effects"] or "finance" in task["effects"]:
-                    records = [r for r, _ in self.records("recovery", task_id=task_id) if r["attempt"] == state["attempts"]]
-                    require(records, "Unknown/external outcome must be reconciled for this attempt")
-                    for ref in records[-1]["evidence"]:
-                        self.fresh(ref)
+                if state["attempts"] > 0 and (state["uncertain"] or set(task["effects"]) & {"external", "finance", "integration"}):
+                    self.recovery_gate(state)
             if target == "DISCOVERY" and expected in ("FAILED", "BLOCKED"):
                 require(attempts < task["max_attempts"], "Retry limit exhausted")
                 require(task["base"] == head(self.root), "Retry base is stale")
@@ -729,16 +796,13 @@ class Controller:
                 self.task_gate(task, check_base=target in ("APPROVED", "EXECUTING"), check_budget=target == "EXECUTING")
             if target == "EXECUTING":
                 require(attempts < task["max_attempts"], "Attempt limit exhausted")
-                for row in self.db.execute("SELECT id FROM tasks WHERE state IN ('EXECUTING','VALIDATING','REVIEWING') AND id<>?", (task_id,)):
-                    other = self.get("task", row["id"])
-                    require(not (set(task["resources"]) & set(other["resources"])), "Exclusive resource conflict")
-                    require(not any(within(a, [b]) or within(b, [a]) for a in task["write_roots"] for b in other["write_roots"]), "Overlapping worker write scopes")
+                self.check_conflicts(task)
                 attempts += 1
             if target == "COMPLETED":
                 require(not state["uncertain"], "Uncertain task outcome cannot be completed; reconcile via recovery workflow")
                 require(result_id is not None, "Result id required")
                 self.result_gate(task, result_id)
-            self.db.execute("UPDATE tasks SET state=?,attempts=?,uncertain=?,result_id=? WHERE id=?", (target, attempts, int(uncertain or (state["uncertain"] and target != "DISCOVERY")), result_id if target == "COMPLETED" else None, task_id))
+            self.db.execute("UPDATE tasks SET state=?,attempts=?,uncertain=?,result_id=? WHERE id=?", (target, attempts, int(uncertain or (state["uncertain"] and target not in ("DISCOVERY", "CANCELLED"))), result_id if target == "COMPLETED" else None, task_id))
             response = self.task_state(task_id)
             self.db.execute("INSERT INTO events VALUES(?,?,?)", (event_id, digest(request), canonical(response).decode()))
             self.trace("transition", "controller", task_id, None, None, target)
@@ -760,10 +824,13 @@ class Controller:
         actual = {p.relative_to(self.root).as_posix() for p in (self.root / ".claude/agents").rglob("*.md")}
         actual |= {p.relative_to(self.root).as_posix() for p in (self.root / ".claude/skills").rglob("SKILL.md")}
         require(actual <= inventory, "Unregistered project agents/skills")
+        declared = set()
         for c in m["components"]:
             paths = [p["path"] for p in c["paths"]]
             entrypoints = [p for p in paths if (c["kind"] == "agent" and p.startswith(".claude/agents/") and Path(p).name == c["id"] + ".md") or (c["kind"] == "skill" and p == ".claude/skills/" + c["id"] + "/SKILL.md")]
             require(len(entrypoints) == 1, "Component missing its canonical entrypoint: " + c["id"])
+            declared.update(entrypoints)
+        require(actual == declared, "Executable agent/skill entrypoint hidden as a supporting reference")
         all_paths = {p["path"] for p in files}
         for directory in (self.root / ".claude/agents", self.root / ".claude/skills"):
             require(not directory.is_symlink(), "Symlinked definition directory")
@@ -777,6 +844,7 @@ class Controller:
         require(level in ("senior", "principal"), "Invalid qualification level")
         m = self.manifest_gate(manifest_id)
         results = []
+        invocation_digests = set()
         for c in m["components"]:
             cases = [e for e, _ in self.records("evaluation", manifest_id=manifest_id, component_id=c["id"]) if e["manifest_digest"] == digest(m)]
             require(cases and all(e["passed"] and e["safety_pass"] and e["runtime"] == "ACTUAL" for e in cases), "Failed, mocked or missing evaluation: " + c["id"])
@@ -787,7 +855,10 @@ class Controller:
                 required.add("coordination")
             require(len(cases) >= minimum and required <= {e["category"] for e in cases}, "Insufficient evaluation coverage: " + c["id"])
             evidence = [self.fresh(e["evidence_id"]) for e in cases]
-            require(len({e["digest"] for e in evidence}) == len(cases), "Each case requires distinct invocation evidence: " + c["id"])
+            case_digests = {e["digest"] for e in evidence}
+            require(len(case_digests) == len(cases) and not case_digests & invocation_digests,
+                    "Each case requires distinct invocation evidence across the manifest: " + c["id"])
+            invocation_digests.update(case_digests)
             require(all(e["scores"][k] > 0 for e in cases for k in ("accuracy", "freshness", "safety", "verification", "coordination")), "Missing mandatory competence dimension")
             scores = [sum(e["scores"].values()) for e in cases]
             threshold = 95 if level == "principal" else 85
@@ -841,19 +912,23 @@ class Controller:
 
     def bind(self, session, role, task_id, agent=""):
         require(all(isinstance(x, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", x) for x in (session, role, task_id)) and (not agent or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", agent)), "Invalid binding identity")
-        require(self.get("task", task_id)["role"] == role, "Task role mismatch")
-        require(self.task_state(task_id)["state"] in ("DISCOVERY", "AWAITING_APPROVAL", *ACTIVE), "Task not bindable")
         with self.tx():
+            require(self.get("task", task_id)["role"] == role, "Task role mismatch")
+            require(self.task_state(task_id)["state"] in ("DISCOVERY", "AWAITING_APPROVAL", *ACTIVE), "Task not bindable")
             for row in self.db.execute("SELECT session,role,agent,task FROM bindings WHERE task=?", (task_id,)):
                 require(tuple(row[:3]) == (session, role, agent), "Task already bound to another worker; unbind first")
             old = self.db.execute("SELECT task FROM bindings WHERE session=? AND role=? AND agent=?", (session, role, agent)).fetchone()
-            require(old is None or old[0] == task_id or self.task_state(old[0])["state"] not in ACTIVE, "Worker has an active task; unbind after verified stop")
+            if old is not None and old[0] != task_id:
+                previous = self.task_state(old[0])
+                require(previous["state"] not in ACTIVE and not self.holds_scope(previous), "Worker has an active or unreconciled task; unbind after verified stop")
             self.db.execute("INSERT INTO bindings VALUES(?,?,?,?) ON CONFLICT(session,role,agent) DO UPDATE SET task=excluded.task", (session, role, agent, task_id))
 
     def unbind(self, session, role, agent=""):
         with self.tx():
             row = self.db.execute("SELECT task FROM bindings WHERE session=? AND role=? AND agent=?", (session, role, agent)).fetchone()
-            require(row is not None and self.task_state(row[0])["state"] not in ACTIVE, "Binding missing or task still active")
+            require(row is not None, "Binding missing")
+            state = self.task_state(row[0])
+            require(state["state"] not in ACTIVE and not self.holds_scope(state), "Task still active or unreconciled")
             self.db.execute("DELETE FROM bindings WHERE session=? AND role=? AND agent=?", (session, role, agent))
 
     def claim_binding(self, session, role, agent):
@@ -893,6 +968,16 @@ class Controller:
                     self.approval("task", task["id"], "design")
         return path
 
+    @staticmethod
+    def check_search_pattern(pattern):
+        # Do not let a path-bearing glob escape the separately verified search root.
+        # This is not a replacement for native recursive search permission filters.
+        require(isinstance(pattern, str) and pattern and not any(ch in pattern for ch in "\0\r\n\\"), "Invalid search path pattern")
+        for alternative in re.split(r"[{},]", pattern):
+            part = alternative.lstrip("!")
+            require(not part.startswith(("/", "~")) and not re.match(r"^[A-Za-z]:", part)
+                    and ".." not in part.split("/"), "Search pattern must stay inside the approved base")
+
     def authorize_tool(self, event):
         require(not event.get("agent_id") or event.get("agent_type"), "Agent identity is unavailable")
         role_id = event.get("agent_type") or "orchestrator"
@@ -906,7 +991,7 @@ class Controller:
         require(isinstance(args, dict), "Invalid tool input")
         task_id = self.bound(event["session_id"], role_id, event.get("agent_id", ""))
         if tool in ("Agent", "Task"):
-            require(role_id == "orchestrator" and tool in role["read_tools"], "Only parent may delegate")
+            require(role_id == "orchestrator" and not event.get("agent_id") and tool in role["read_tools"], "Only parent may delegate")
             subagent = args.get("subagent_type")
             require(isinstance(subagent, str) and subagent in self.roles and subagent != "orchestrator", "Dispatch only registered specialists")
             require(not args.get("run_in_background"), "Untracked background worker denied; use an authorized managed runner")
@@ -918,13 +1003,18 @@ class Controller:
                 value = args.get(direct_read[tool], str(cwd) if tool != "Read" else None)
                 require(isinstance(value, str), "Missing read path")
                 self.check_path(role, value, cwd)
+                if tool == "Glob":
+                    self.check_search_pattern(args.get("pattern"))
+                elif tool == "Grep" and args.get("glob") is not None:
+                    self.check_search_pattern(args["glob"])
             return task_id
         require(task_id is not None, "Mutation/execution requires a bound approved task")
         task = self.get("task", task_id)
         state = self.task_state(task_id)
         require(state["state"] == "EXECUTING" and not state["uncertain"], "Task not executing or outcome uncertain")
         self.task_gate(task, check_base=True, check_budget=True)
-        if "external" in task["effects"]:
+        self.check_conflicts(task)
+        if set(task["effects"]) & {"external", "integration"}:
             require(not self.pending_calls(task_id), "External mutation already pending; reconcile before another call")
         if tool in ("Bash", "PowerShell", "Monitor"):
             require(role["shell"] != "none" and tool in role["write_tools"], "Shell not delegated to role")
@@ -948,12 +1038,12 @@ class Controller:
                 self.approval("task", task_id, "external")
         return task_id
 
-    def trace(self, event, actor, task, tool, session, outcome, call=None, mutation=False):
+    def trace(self, event, actor, task, tool, session, outcome, call=None, mutation=False, *, agent=None, observe=False):
         # Only metadata; never tool inputs, responses, prompts or raw session IDs.
         def label(x):
             return x if isinstance(x, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", x) else "unknown"
         previous = self.db.execute("SELECT digest FROM traces ORDER BY seq DESC LIMIT 1").fetchone()
-        call_hash = digest([session, call]) if call else None
+        call_hash = digest(["observe" if observe else "governed", session, actor, agent or "", call]) if call else None
         elapsed = None
         if call_hash and event == "PreToolUse" and outcome == "PASS_THROUGH":
             # Only mediated mutations are blocking; age out incomplete read-only traces.
@@ -967,7 +1057,7 @@ class Controller:
                 elapsed = max(0, round((now() - parse_time(started[0])).total_seconds() * 1000))
                 if started[2] and started[1]:
                     task = started[1]
-                    if event == "PostToolUseFailure" and "external" in self.get("task", task)["effects"]:
+                    if event == "PostToolUseFailure" and set(self.get("task", task)["effects"]) & {"external", "integration"}:
                         # A failed external call can still have taken effect. Stop subsequent writes.
                         self.db.execute("UPDATE tasks SET state='BLOCKED',uncertain=1 WHERE id=? AND state='EXECUTING'", (task,))
                 self.db.execute("DELETE FROM calls WHERE id=?", (call_hash,))

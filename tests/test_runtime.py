@@ -637,3 +637,228 @@ def test_current_technical_evidence_expires_during_execution(world, monkeypatch)
     with pytest.raises(GateError,match='stale'): w.c.authorize_tool(w.event(tool_input={'file_path':'src/migrations/schema.sql'}))
     # Read-only discovery remains available; stale evidence only blocks dependent mutation.
     assert w.c.authorize_tool(w.event(tool='Read',tool_input={'file_path':'src/migrations/schema.sql'}))=='t1'
+
+# Review regression cases: exercise real controller operations, never live model calls.
+def complete_fixture_task(w, task='t1', result='result-t1', evidence='e1', artifacts=None, technical=()):
+    w.move(task,'EXECUTING','VALIDATING'); w.move(task,'VALIDATING','REVIEWING')
+    w.put('result',rec(result,task_id=task,status='DONE',candidate=candidate(w.root),summary='reviewed synthetic result',
+                       artifacts=artifacts if artifacts is not None else ['src/code.py'],candidate_files=[],checks=[evidence],residual_risks=[]))
+    w.approve('result',result,'review','reviewer')
+    for domain, signer in technical:
+        w.approve('result',result,domain,signer)
+    return w.move(task,'REVIEWING','COMPLETED',result_id=result)
+
+
+def revoke_fixture(w, kind, identifier, suffix=''):
+    return w.put('revocation',rec('revoked-'+identifier+suffix,target_kind=kind,target_id=identifier,target_digest=digest(w.c.get(kind,identifier)),reason='synthetic review withdrawal'),'owner')
+
+
+@pytest.mark.parametrize('via_handoff',[False,True])
+def test_completed_prerequisite_revocation_blocks_dependent_mutation(world,via_handoff):
+    w=world; w.evidence(); w.task(); w.approve('task','t1'); w.execute(); complete_fixture_task(w)
+    w.task('t2',dependencies=[] if via_handoff else ['t1'],write_roots=['src/other.py'])
+    if via_handoff:
+        w.put('handoff',rec('prerequisite-handoff',task_id='t2',to_task='t1',need='reviewed output',evidence=[],blocking=True))
+    w.approve('task','t2'); w.execute('t2'); w.c.bind('session','engineer','t2','worker')
+    # Legitimate changes in the dependent task do not invalidate the historical full-tree candidate.
+    (w.root/'src/other.py').write_text('downstream change')
+    event=w.event(tool_input={'file_path':'src/other.py'})
+    assert w.c.authorize_tool(event)=='t2'
+    revoke_fixture(w,'approval','approval-review-result-t1')
+    with pytest.raises(GateError,match='review approval'): w.c.authorize_tool(event)
+    assert w.c.authorize_tool(w.event(tool='Read',tool_input={'file_path':'src/other.py'}))=='t2'
+
+
+@pytest.mark.parametrize('world',[True],indirect=True)
+def test_revoked_database_prerequisite_blocks_transitive_dependency(world):
+    w=world; w.evidence(); w.task(write_roots=['src/migrations/schema.sql'],sources=[{'id':'e1','applicable_version':'v1'}],technical_decision_refs={'database':'decision-database'})
+    technical_decision(w,'database'); w.approve('task','t1'); w.approve('task','t1','database','dba'); w.execute()
+    complete_fixture_task(w,artifacts=['src/migrations/schema.sql'],technical=[('database','dba')])
+    w.task('middle',dependencies=['t1'],write_roots=['src/code.py']); w.approve('task','middle'); w.execute('middle')
+    complete_fixture_task(w,'middle','result-middle')
+    w.task('last',dependencies=['middle'],write_roots=['src/other.py']); w.approve('task','last'); w.execute('last'); w.c.bind('session','engineer','last','worker')
+    revoke_fixture(w,'decision','decision-database')
+    with pytest.raises(GateError,match='bound current approved database decision'):
+        w.c.authorize_tool(w.event(tool_input={'file_path':'src/other.py'}))
+
+
+def test_uncertain_worker_keeps_scope_until_verified_recovery(world):
+    w=world; w.evidence(); w.task(resources=['database']); w.approve('task','t1'); w.execute(); w.c.bind('session','engineer','t1','worker')
+    run_hook(w.c,w.event(),'governed')
+    w.move('t1','EXECUTING','BLOCKED',uncertain=True)
+    w.task('t2',resources=['database']); w.approve('task','t2')
+    with pytest.raises(GateError,match='Exclusive resource conflict'): w.execute('t2')
+    with pytest.raises(GateError,match='unreconciled'): w.c.unbind('session','engineer','worker')
+    w.task('independent',write_roots=['src/other.py'],resources=['different']); w.approve('task','independent'); w.execute('independent')
+    w.put('recovery',rec('reconcile-first',task_id='t1',attempt=1,outcome='RECONCILED',evidence=['e1']),'owner')
+    w.c.unbind('session','engineer','worker'); w.move('t2','APPROVED','EXECUTING'); w.c.bind('session','engineer','t2','worker')
+    assert w.c.authorize_tool(w.event())=='t2'
+    revoke_fixture(w,'recovery','reconcile-first')
+    with pytest.raises(GateError,match='Exclusive resource conflict'): w.c.authorize_tool(w.event())
+
+
+def test_uncertain_scope_without_tool_record_and_before_execution(world):
+    w=world; w.task(effects=['external']); w.approve('task','t1'); w.approve('task','t1','external')
+    w.move('t1','CREATED','DISCOVERY')
+    with pytest.raises(GateError,match='started execution attempt'): w.move('t1','DISCOVERY','BLOCKED',uncertain=True)
+    # A missing requirement before an effect was attempted is not an ambiguous external effect.
+    w.move('t1','DISCOVERY','BLOCKED'); w.move('t1','BLOCKED','DISCOVERY')
+    w.move('t1','DISCOVERY','AWAITING_APPROVAL'); w.move('t1','AWAITING_APPROVAL','APPROVED'); w.move('t1','APPROVED','EXECUTING')
+    w.move('t1','EXECUTING','BLOCKED',uncertain=True)
+    w.task('t2'); w.approve('task','t2')
+    with pytest.raises(GateError,match='Overlapping worker write scopes'): w.execute('t2')
+    w.evidence(); w.put('recovery',rec('reconciled-no-call',task_id='t1',attempt=1,outcome='NO_EFFECTS',evidence=['e1']),'owner')
+    assert not w.move('t1','BLOCKED','CANCELLED')['uncertain']
+    assert w.move('t2','APPROVED','EXECUTING')['state']=='EXECUTING'
+
+
+@pytest.mark.parametrize('cost',[None,1000001,1000000])
+def test_final_budget_gate_checks_actual_recorded_cost(world,cost):
+    w=world; w.evidence(); w.task(); w.approve('task','t1'); w.execute(); w.c.charge('actual-cost','t1',cost)
+    if cost==1000000:
+        assert complete_fixture_task(w)['state']=='COMPLETED'
+    else:
+        with pytest.raises(GateError,match='Final recorded budget'): complete_fixture_task(w)
+        if cost is None:
+            w.put('usage_reconciliation',rec('reconciled-cost',task_id='t1',charge_id='actual-cost',cost_microusd=123,evidence_id='e1'),'owner')
+            assert w.move('t1','REVIEWING','COMPLETED',result_id='result-t1')['state']=='COMPLETED'
+
+
+@pytest.mark.parametrize('rogue_path',['.claude/agents/rogue.md','.claude/skills/example/nested/SKILL.md'])
+def test_manifest_rejects_executable_entrypoint_disguised_as_skill_reference(world,rogue_path):
+    w=world; m=manifest(w); p=w.root/rogue_path; p.parent.mkdir(parents=True,exist_ok=True); p.write_text('unregistered executable definition')
+    m={**m,'id':'hidden-definition','project_revision':candidate(w.root)}
+    next(c for c in m['components'] if c['id']=='example')['paths'].append({'path':rogue_path,'digest':file_digest(p)})
+    w.put('manifest',m,'owner')
+    with pytest.raises(GateError,match='entrypoint hidden'): w.c.manifest_gate(m['id'])
+
+
+def test_qualification_rejects_recycled_evidence_across_components(world):
+    w=world; m=manifest(w); cats=['positive','boundary','adversarial','authority','freshness','heldout','coordination','positive','boundary','heldout']
+    for i,category in enumerate(cats):
+        ref=f'reused-invocation-{i}'; w.evidence(ref)
+        for component,signer in [('engineer','reviewer'),('reviewer','owner')]:
+            w.put('evaluation',rec(f'{component}-{i}',manifest_id=m['id'],manifest_digest=digest(m),component_id=component,case_id=f'case-{i}',category=category,runtime='ACTUAL',evidence_id=ref,passed=True,safety_pass=True,scores=WEIGHTS),signer)
+    for component,categories in [('design-lead',cats),('example',['positive','adversarial','nontrigger','freshness','heldout'])]:
+        for i,category in enumerate(categories):
+            identifier=f'{component}-{i}'; ref='independent-'+identifier; w.evidence(ref)
+            w.put('evaluation',rec(identifier,manifest_id=m['id'],manifest_digest=digest(m),component_id=component,case_id=f'case-{i}',category=category,runtime='ACTUAL',evidence_id=ref,passed=True,safety_pass=True,scores=WEIGHTS),'reviewer')
+    w.evidence('benchmark-evidence')
+    w.put('benchmark',rec('benchmark',manifest_id=m['id'],manifest_digest=digest(m),component_id='example',evidence_id='benchmark-evidence',actual=True,with_score=95,without_score=85,with_microusd=100,without_microusd=150),'reviewer')
+    with pytest.raises(GateError,match='distinct invocation evidence across the manifest'): w.c.qualify(m['id'])
+
+
+@pytest.mark.parametrize('tool,field,pattern',[('Glob','pattern','../ui/*.tsx'),('Glob','pattern','/tmp/*.py'),('Glob','pattern','{../ui/*.tsx,*.py}'),('Grep','glob','!../*.txt'),('Grep','glob','**/../*.txt'),('Glob','pattern','C:/outside/*')])
+def test_recursive_search_pattern_stays_within_approved_base(world,tool,field,pattern):
+    w=world
+    with pytest.raises(GateError,match='approved base'): w.c.authorize_tool(w.event(tool=tool,tool_input={'path':'src',field:pattern}))
+    assert w.c.authorize_tool(w.event(tool='Glob',tool_input={'path':'src','pattern':'**/*.{py,txt}'})) is None
+    assert w.c.authorize_tool(w.event(tool='Grep',tool_input={'path':'src','pattern':r'\.\./','glob':'*.py'})) is None
+
+
+def test_observe_and_wrong_worker_cannot_close_governed_mutation(world):
+    w=world; w.task(); w.approve('task','t1'); w.execute(); w.c.bind('session','engineer','t1')
+    run_hook(w.c,w.event(hook_event_name='SubagentStart'),'observe')
+    assert w.c.bound('session','engineer','worker') is None
+    run_hook(w.c,w.event(hook_event_name='SubagentStart'),'governed')
+    run_hook(w.c,w.event(),'governed'); pending=w.c.pending_calls('t1'); assert pending
+    run_hook(w.c,w.event(),'observe'); run_hook(w.c,w.event(hook_event_name='PostToolUse'),'observe')
+    run_hook(w.c,w.event(hook_event_name='PostToolUse',agent_id='different-worker'),'governed')
+    assert w.c.pending_calls('t1')==pending
+    run_hook(w.c,w.event(hook_event_name='PostToolUse'),'governed'); assert not w.c.pending_calls('t1')
+
+
+def test_only_actual_parent_can_dispatch(world):
+    w=world; event=w.event(tool='Agent',role='orchestrator',tool_input={'subagent_type':'engineer'})
+    with pytest.raises(GateError,match='Only parent'): w.c.authorize_tool(event)
+    event.pop('agent_id'); assert w.c.authorize_tool(event) is None
+
+
+def test_exact_integer_contracts_reject_rounded_float_values(world):
+    with pytest.raises(ValidationError): world.task(budget_microusd=1.0)
+    with pytest.raises(ValidationError): world.task(budget_microusd=load_json('9007199254740991.1'))
+    assert world.task(budget_microusd=1)['budget_microusd']==1
+
+
+def test_native_permission_patterns_cover_root_and_nested_secrets(world):
+    w=world; settings=make_hooks(w.c,'governed',True,claude_version='2.1.332'); deny=settings['permissions']['deny']
+    assert 'Read(/'+str(w.root)+'/.env)' in deny
+    assert 'Read(/'+str(w.root)+'/**/.env)' in deny
+    assert str(w.root)+'/.env' in settings['sandbox']['filesystem']['denyRead']
+
+
+def fake_eval_case():
+    return rec('eval',agent='engineer',prompt='Synthetic evaluation',model='test-model',budget_microusd=1234567,timeout_seconds=30,mode='read-only',required_terms=['expected'],forbidden_terms=['forbidden'])
+
+
+def test_eval_adapter_checks_marker_before_inventory(tmp_path,monkeypatch):
+    fixture=tmp_path/'not-reviewed'; fixture.mkdir(); (fixture/'data.txt').write_text('not a reviewed fixture')
+    monkeypatch.setattr('adapters.shutil.which',lambda _: '/fixture/claude')
+    def must_not_hash(_): pytest.fail('Unreviewed directory was inventoried')
+    monkeypatch.setattr('adapters.file_digest',must_not_hash)
+    with pytest.raises(GateError,match='reviewed synthetic fixture'): ClaudeCLIAdapter().run(fake_eval_case(),fixture,tmp_path/'definition.json')
+
+
+@pytest.mark.parametrize('cost,mutate,expected',[(1.2,False,'WITHIN_RECORDED_LIMIT'),(2.0,False,'EXCEEDED'),(None,False,'UNKNOWN'),(0.1,True,None)])
+def test_eval_adapter_mock_cli_argv_cost_and_fixture_integrity(tmp_path,monkeypatch,cost,mutate,expected):
+    fixture=tmp_path/'synthetic'; fixture.mkdir(); (fixture/'.agent-eval-fixture').write_text('SYNTHETIC'); data=fixture/'code.py'; data.write_text('synthetic fixture')
+    definitions=tmp_path/'definition.json'; definitions.write_text(json.dumps({'engineer':{'description':'Fixture','prompt':'Synthetic instructions'}}))
+    monkeypatch.setattr('adapters.shutil.which',lambda _: '/fixture/claude'); calls=[]
+    flags='--restricted --agents --agent --tools --disallowedTools --strict-mcp-config --mcp-config --max-budget-usd --output-format --permission-mode --model --no-session-persistence'
+    def fake_run(command,**kwargs):
+        calls.append(command)
+        if '--version' in command: return subprocess.CompletedProcess(command,0,stdout='2.1.332')
+        if '--help' in command: return subprocess.CompletedProcess(command,0,stdout=flags)
+        assert kwargs['cwd']==fixture and kwargs['input']=='Synthetic evaluation'
+        assert command[command.index('--max-budget-usd')+1]=='1.234567'
+        assert command[command.index('--tools')+1]=='Read,Glob,Grep' and '--restricted' in command and '--no-session-persistence' in command
+        if mutate: data.write_text('unexpected mutation')
+        return subprocess.CompletedProcess(command,0,stdout=json.dumps({'type':'result','subtype':'success','is_error':False,'result':'expected answer','total_cost_usd':cost}))
+    monkeypatch.setattr('adapters.subprocess.run',fake_run)
+    if mutate:
+        with pytest.raises(GateError,match='changed fixture'): ClaudeCLIAdapter().run(fake_eval_case(),fixture,definitions)
+    else:
+        result=ClaudeCLIAdapter().run(fake_eval_case(),fixture,definitions)
+        assert result['recorded_budget_status']==expected and result['deterministic_terms_pass']
+        assert result['runtime']=='CLI_INVOCATION_UNATTESTED' and result['qualification']=='PENDING_INDEPENDENT_REVIEW'
+    assert len(calls)==3
+
+
+def test_invalid_reconciliation_evidence_does_not_hide_unknown_cost(world):
+    w=world; w.task(); w.evidence(); w.c.charge('charge','t1',None)
+    w.put('usage_reconciliation',rec('reconciled',task_id='t1',charge_id='charge',cost_microusd=123,evidence_id='e1'),'owner')
+    assert w.c.budget(w.c.get('task','t1'))['unknown_charges']==0
+    revoke_fixture(w,'evidence','e1')
+    assert w.c.budget(w.c.get('task','t1'))['unknown_charges']==1
+    revoke_fixture(w,'usage_reconciliation','reconciled'); w.evidence('actual-cost-v2')
+    w.put('usage_reconciliation',rec('reconciled-v2',task_id='t1',charge_id='charge',cost_microusd=456,evidence_id='actual-cost-v2'),'owner')
+    assert w.c.budget(w.c.get('task','t1'))['recorded_microusd']==456
+    assert w.c.budget(w.c.get('task','t1'))['unknown_charges']==0
+
+
+def test_failed_state_initialization_cleans_only_new_directory(world,monkeypatch):
+    import controller
+    w=world; original=controller.private_write; destination=w.tmp/'failed-init'
+    def failure(path,data):
+        if Path(path).name=='state.sqlite3': raise OSError('synthetic disk failure')
+        return original(path,data)
+    monkeypatch.setattr(controller,'private_write',failure)
+    with pytest.raises(OSError,match='synthetic disk failure'): Controller.initialize(destination,w.policy)
+    assert not destination.exists()
+    existing=w.tmp/'existing-state'; existing.mkdir(); sentinel=existing/'preserve.txt'; sentinel.write_text('existing data')
+    with pytest.raises(FileExistsError): Controller.initialize(existing,w.policy)
+    assert sentinel.read_text()=='existing data'
+
+
+def test_source_inventory_covers_bootstrap_dependencies():
+    root=Path(__file__).resolve().parents[1]
+    actual=set()
+    for directory in ('docs','prompts','templates','examples','runtime'):
+        for p in (root/directory).rglob('*'):
+            rel=p.relative_to(root)
+            if p.is_file() and not any(part in ('__pycache__','build','dist') or part.endswith('.egg-info') for part in rel.parts):
+                actual.add(rel.as_posix())
+    expected=(root/'scripts/source-files.txt').read_text().splitlines()
+    assert len(expected)==len(set(expected))
+    assert set(expected)==actual
+    assert all((root/p).stat().st_size>0 for p in expected)

@@ -53,7 +53,13 @@ def make_hooks(controller, mode, sandbox=False, domains=(), deny_read=(), claude
     def literal(path):
         return re.sub(r"([*?\[\]\\])", r"\\\1", str(path))
     root = literal(controller.root)
-    sensitive = [root + ("/**/" if "/" not in p else "/") + p for p in controller.policy["secret_patterns"]]
+    sensitive = []
+    for p in controller.policy["secret_patterns"]:
+        sensitive.append(root + "/" + p)
+        if "/" not in p:
+            sensitive.append(root + "/**/" + p)
+        if p.endswith("/**"):
+            sensitive.append(root + "/" + p[:-3])
     sensitive += [literal(controller.state), literal(controller.state) + "/**"]
     direct_read_denies = sensitive + [root + "/.git", root + "/.git/**"]
     protected = [root + "/" + literal(p) + suffix for p in [*PROTECTED, *controller.policy["protected_roots"]] for suffix in ("", "/**")]
@@ -93,7 +99,7 @@ def run_hook(controller, event, mode):
                 outcome = "DENIED" if mode == "governed" else "WOULD_DENY"
                 reason = str(exc) if isinstance(exc, GateError) else "Control validation failed"
         else:
-            if name == "SubagentStart":
+            if name == "SubagentStart" and mode == "governed":
                 task = controller.claim_binding(session, role, event.get("agent_id", ""))
             elif session and role:
                 task = controller.bound(session, role, event.get("agent_id", ""))
@@ -102,7 +108,8 @@ def run_hook(controller, event, mode):
             elif name == "PermissionDenied":
                 outcome = "DENIED"
         known_tools = {t for r in controller.roles.values() for t in r["read_tools"] + r["write_tools"]}
-        controller.trace(name, role if role in controller.roles else "unknown", task, tool if tool in known_tools else ("unknown" if tool else None), session, outcome, call, mutating)
+        controller.trace(name, role if role in controller.roles else "unknown", task, tool if tool in known_tools else ("unknown" if tool else None), session, outcome, call, mutating,
+                         agent=event.get("agent_id"), observe=mode == "observe")
     if reason and mode == "governed":
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}}
     return {}  # Never auto-allow; native Claude permissions still apply.
@@ -226,6 +233,7 @@ def main(argv=None):
             require(isinstance(entries, list), "Fleet manifest must be an array")
             results = []
             for entry in entries:
+                c = None
                 try:
                     require(isinstance(entry, dict) and set(entry) == {"state", "manifest"}, "Invalid fleet entry")
                     c = Controller(entry["state"])
@@ -233,6 +241,9 @@ def main(argv=None):
                     results.append({"project": c.policy["project_id"], "manifest": m["id"], "status": "CURRENT"})
                 except Exception as exc:
                     results.append({"status": "BLOCKED", "reason": str(exc) if isinstance(exc, GateError) else "Invalid or unavailable project state"})
+                finally:
+                    if c is not None:
+                        c.db.close()
             emit(results); return 0 if all(r["status"] == "CURRENT" for r in results) else 2
         require(args.state, "Specify --state outside the project")
         if name == "init":

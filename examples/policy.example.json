@@ -93,7 +93,8 @@
         "Grep",
         "Agent",
         "WebSearch",
-        "WebFetch"
+        "WebFetch",
+        "Skill"
       ],
       "write_tools": [],
       "shell": "none"
@@ -115,7 +116,9 @@
         "Glob",
         "Grep",
         "WebSearch",
-        "WebFetch"
+        "WebFetch",
+        "Skill",
+        "SubagentHandback"
       ],
       "write_tools": [
         "Edit",
@@ -137,7 +140,9 @@
         "Glob",
         "Grep",
         "WebSearch",
-        "WebFetch"
+        "WebFetch",
+        "Skill",
+        "SubagentHandback"
       ],
       "write_tools": [
         "Edit",
@@ -156,7 +161,9 @@
         "Glob",
         "Grep",
         "WebSearch",
-        "WebFetch"
+        "WebFetch",
+        "Skill",
+        "SubagentHandback"
       ],
       "write_tools": [],
       "shell": "none"
@@ -175,7 +182,9 @@
         "Glob",
         "Grep",
         "WebSearch",
-        "WebFetch"
+        "WebFetch",
+        "Skill",
+        "SubagentHandback"
       ],
       "write_tools": [
         "Edit",
@@ -198,7 +207,9 @@
         "Glob",
         "Grep",
         "WebSearch",
-        "WebFetch"
+        "WebFetch",
+        "Skill",
+        "SubagentHandback"
       ],
       "write_tools": [
         "Edit",

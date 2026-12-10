@@ -1,5 +1,14 @@
 # Changelog
 
+## V5.1.1 — Full repository regression review
+
+- Recheck completed prerequisite and blocking handoff attestations, fresh sources, technical decisions, authority and current review before dependent mutation. Keep the final exact-candidate gate; unrelated downstream changes do not by themselves invalidate historical prerequisite attestations.
+- Hold conflicting resource/write scopes and worker bindings across uncertain or in-flight effects until independently reconciled; recheck conflicts on mutation, prevent impossible pre-execution recovery, and preserve read-only and disjoint work.
+- Separate observe and governed call identities by session, role and worker; observation cannot consume an execution reservation or close a governed call. Prevent nested dispatch under an orchestrator identity and reject recursive search patterns that escape their checked base. Add explicit root/nested native secret denies; actual native search/sandbox behavior still needs verification.
+- Require real exact integers, enforce final recorded bounded-budget checks and revalidate reconciliation evidence; allow signed revocation/replacement of erroneous cost receipts. Flag unknown/exceeded recorded CLI cost without discarding evidence. Check synthetic fixture marker before inventory and clean up failed new state initialization.
+- Reject undeclared executable definitions disguised as references and repeated evaluation evidence across different components. Keep strong model selection, architecture/DBA ownership and design conformance unchanged.
+- Check the complete bootstrap dependency inventory, ignore ambient Git overrides, cover missing files in launcher tests, close fleet-audit database connections and add pinned offline Linux/macOS CI. Update upgrade and operator guidance. See [review report](docs/REVIEW-5.1.1.md).
+
 ## V5.1.0 — System Design and DBA specialization
 
 - Add Senior Software Architect and DBA Lead plus system-architecture and database-engineering skills and focused references. Separate System Design and database decisions from code-level engineering; require architecture assessment for new projects/features/redesign and on-demand data ownership.

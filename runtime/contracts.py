@@ -1,7 +1,7 @@
 """Portable, versioned JSON Schema contracts. No provider dependency."""
-from jsonschema import Draft202012Validator, FormatChecker
+from jsonschema import Draft202012Validator, FormatChecker, validators
 
-VERSION = "5.1.0"
+VERSION = "5.1.1"
 MAX_INTEGER = 2**53 - 1  # Portable exact JSON integer, also safely within SQLite's range.
 ID = {"type": "string", "pattern": r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}(?![\s\S])"}
 TEXT = {"type": "string", "minLength": 1, "maxLength": 20000}
@@ -24,7 +24,7 @@ def obj(**fields):
 
 
 def record(**fields):
-    return obj(version={"const": 1}, id=ID, **fields)
+    return obj(version={"type": "integer", "const": 1}, id=ID, **fields)
 
 
 WEIGHTS = {"accuracy": 25, "complexity": 20, "judgment": 15, "freshness": 10,
@@ -90,7 +90,7 @@ SCHEMAS = {
     "eval_case": record(agent=ID, prompt=TEXT, model=TEXT, budget_microusd={"type": "integer", "minimum": 1, "maximum": MAX_INTEGER},
                         timeout_seconds={"type": "integer", "minimum": 1, "maximum": 1800},
                         mode=enum("text", "read-only"), required_terms=arr(TEXT), forbidden_terms=arr(TEXT)),
-    "policy": obj(version={"const": 1}, project_id=ID, root=TEXT, keys=arr(obj(id=ID, role=ID, public_key=HASH, grants=arr(TEXT, 1)), 1),
+    "policy": obj(version={"type": "integer", "const": 1}, project_id=ID, root=TEXT, keys=arr(obj(id=ID, role=ID, public_key=HASH, grants=arr(TEXT, 1)), 1),
                   protected_roots=arr(TEXT), secret_patterns=arr(TEXT), ui_roots=arr(TEXT),
                   foundation_roots=obj(**{stage: arr(TEXT) for stage in DESIGN_STAGES[:-1]}),
                   roles=arr(obj(id=ID, read_roots=arr(TEXT), write_roots=arr(TEXT),
@@ -107,9 +107,15 @@ ENVELOPE = obj(project_id=ID, kind=enum(*SCHEMAS), body={"type": "object"}, sign
                signature={"type": "string", "pattern": r"^[a-f0-9]{128}(?![\s\S])"})
 
 
+_ExactValidator = validators.extend(
+    Draft202012Validator,
+    type_checker=Draft202012Validator.TYPE_CHECKER.redefine("integer", lambda _, value: type(value) is int),
+)
+
+
 def validate(kind, value):
     schema = ENVELOPE if kind == "envelope" else SCHEMAS[kind]
-    Draft202012Validator(schema, format_checker=FormatChecker()).validate(value)
+    _ExactValidator(schema, format_checker=FormatChecker()).validate(value)
     return value
 
 

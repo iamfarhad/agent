@@ -23,7 +23,12 @@ class ClaudeCLIAdapter:
 
     def run(self, case, fixture, definitions):
         validate("eval_case", case)
-        fixture = Path(fixture).resolve()
+        fixture = Path(fixture).absolute()
+        require(fixture.is_dir() and fixture.resolve() == fixture, "Fixture root must be a canonical directory, not a symlink")
+        marker = fixture / ".agent-eval-fixture"
+        require(marker.is_file() and not marker.is_symlink() and marker.stat().st_nlink == 1 and marker.stat().st_size <= 64
+                and marker.read_text().strip() == "SYNTHETIC", "A reviewed synthetic fixture is required")
+
         def inventory():
             entries = []
             for p in sorted(fixture.rglob("*")):
@@ -32,8 +37,6 @@ class ClaudeCLIAdapter:
                     entries.append([p.relative_to(fixture).as_posix(), file_digest(p)])
             return digest(entries)
         fixture_digest = inventory()
-        marker = fixture / ".agent-eval-fixture"
-        require(marker.is_file() and marker.stat().st_size <= 64 and marker.read_text().strip() == "SYNTHETIC", "A reviewed synthetic fixture is required")
         agents = read_json(definitions)
         require(isinstance(agents, dict) and set(agents) == {case["agent"]}, "Supply one explicit reviewed agent definition")
         definition = agents[case["agent"]]
@@ -45,7 +48,7 @@ class ClaudeCLIAdapter:
         tools = "" if case["mode"] == "text" else "Read,Glob,Grep"
         command = [self.executable, "-p", "--restricted", "--agents", canonical(agents).decode(), "--agent", case["agent"],
                    "--tools", tools, "--disallowedTools", "mcp__*", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
-                   "--permission-mode", "plan", "--model", case["model"], "--max-budget-usd", str(case["budget_microusd"] / 1_000_000),
+                   "--permission-mode", "plan", "--model", case["model"], "--max-budget-usd", "%d.%06d" % divmod(case["budget_microusd"], 1_000_000),
                    "--output-format", "json", "--no-session-persistence"]
         start = time.monotonic()
         try:
@@ -63,7 +66,8 @@ class ClaudeCLIAdapter:
         return {"runner": "claude-cli", "runtime": "CLI_INVOCATION_UNATTESTED", "scope": "restricted-fixture-not-full-tool-integration", "case_id": case["id"],
                 "agent_requested": case["agent"], "definition_digest": digest(agents), "fixture_digest": fixture_digest, "case_digest": digest(case), "runtime_version": version,
                 "model_requested": case["model"], "model_usage": raw.get("modelUsage"), "duration_ms": round((time.monotonic() - start) * 1000),
-                "estimated_microusd": cost, "deterministic_terms_pass": passed, "answer": answer,
+                "estimated_microusd": cost, "recorded_budget_status": "UNKNOWN" if cost is None else ("EXCEEDED" if cost > case["budget_microusd"] else "WITHIN_RECORDED_LIMIT"),
+                "deterministic_terms_pass": passed, "answer": answer,
                 "qualification": "PENDING_INDEPENDENT_REVIEW"}
 
 
