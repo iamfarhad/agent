@@ -1,12 +1,22 @@
 # Changelog
 
-## V4 — Project-agnostic framework
+## V5.0.1 — Pre-release review hardening
 
-- Replace project-specific bootstrap and paths with adaptive project discovery, versioned source/authority map, and ten composable profile hints.
-- Preserve controlled design governance for every user-facing surface, cross-domain approvals, independent review, safe financial operations where applicable, bounded orchestration and exact candidate integration.
-- Add a mandatory senior expertise and knowledge-freshness standard for every installed agent and skill; verify actual versions and current primary sources at execution time, with no claims of future model knowledge.
-- Add modular profile, expertise and evaluation specifications; require actual role/skill/system tests and matched cost/quality measurements in the target.
-- Support fresh Git repositories, local-only/manual non-Git workflows, variable stack/language/design tools/Git policies, and comma-separated profile overlays.
-- Rewrite English/Persian installation and usage guides. The launcher checks source presence and starts Plan Mode; it does not install or integrate silently.
+- Bind candidates to index and working-tree state; reject ambiguous Git flags, invalid paths, symlinks/hardlinks, non-finite JSON, stale base revisions and missing manifest references.
+- Verify immutable state and policy, atomic offline imports, scoped independent approvals and one-shot worker bindings. Track in-flight mutations and signed reconciliation; prevent unsafe external retries and overlapping exclusive resources.
+- Require real supported governed hook behavior (Claude Code 2.1.332+), mediate injected skill shell commands, add native path denies and require session-bound isolation evidence for broad shell access. Preserve legitimate tools and model strength.
+- Permit focused foundation changes with complete independent conformance inventory; strengthen release/qualification evidence and distinguish unattested CLI evidence from actual independent qualification.
+- Expand source regression and full release-gate tests; live Claude/Figma and real deployment isolation remain target-specific acceptance checks.
 
-Migration: review the new source commit and run a controlled bootstrap in the existing target. Preserve existing project-specific approvals, policies, roles and skills; do not remove or overwrite them indiscriminately. Earlier project-specific release remains in Git history, not in the active framework tree. Runtime readiness remains conditional on actual target evaluation.
+## V5 — Executable control plane and specialist foundations
+
+- Add installable Python controller, strict JSON Schema, SQLite blackboard and state transitions, dependency/cycle/resource checks, scoped delegation and Ed25519 signed immutable receipts, evidence TTL/version/integrity, revocation and offline packs.
+- Add actual-evidence qualification and skill ablation, versioned manifests, candidate/release gates, provider adapter boundary and restricted real Claude CLI evaluation runner. Add metadata-only tracing/OTLP JSON export, recorded budget accounting/reconciliation, capability recommendation, feedback and fleet drift audit.
+- Preserve strong approved reasoning and rich authorized tool access; separate observe from governed hooks, require verified native permissions and independent isolation for hostile workloads. No claim of a universal sandbox or automatic approval.
+- Add Software Engineer Lead with current methods, simplicity, readability, SOLID where applicable, testability and measured CPU/RAM/I/O performance. Optimize code/context without compromising quality.
+- Add Design Lead Figma and Figwright workflow, Brand Book -> Design System and asset library -> Components -> Storybook -> Pages, mandatory current foundation receipts, shared-change invalidation, and professional brand illustration skill.
+- Update active domain, discovery, profile, expertise and evaluation references; preserve valid target decisions during migration. Add bilingual installation, runtime and design guides and offline local tests. Real target evaluations and actual tool integration remain required.
+
+## V4 — Project-agnostic blueprint
+
+Adaptive project discovery, composable profiles, current-source expertise, controlled design and independent acceptance, project-scoped agent/skill generation, safe interactive launcher and bilingual documentation.

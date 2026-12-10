@@ -1,0 +1,28 @@
+---
+name: design-system-figma
+description: Use for user experience research, Brand Book, Design System, Figma/Figwright component libraries, Storybook design and verification, new UI screens, and any visual or shared-component change. Never redesign from engineering alone or skip foundations; do not use for purely internal code changes that preserve all approved UI behavior.
+---
+
+# Design foundations, Figma and Storybook
+
+## Discover and prepare
+
+Identify actual user goals, brand, product scope, accessibility/localization, existing design source and approved code components. Inspect official Figma MCP and Figwright separately: installed versions, tool IDs, read/write/render capabilities, authenticated file/branch scope and rate/seat constraints. Use current official Figma skills and Figwright documentation when applicable; load only needed guidance. Never guess tools or permissions; prefer authoritative structured node/variable/component context over screenshots. Use an approved draft or duplicate before library edits. Do not send sensitive project content to unapproved services. Select a single canonical design revision; do not make competing dual writes.
+
+## Required foundation order
+
+1. Brand Book: positioning, audience, tone/visual personality, identity/logo, typography, color, imagery/icon direction (load brand-illustration), accessibility and localization. Validate coherent brand and real user problem.
+2. Design System: approved reusable illustration/icon/imagery library with source/provenance and export rules; primitive and semantic tokens, variables/modes and contrast, typography, spacing/grid, radius/elevation, motion, iconography, responsive/layout/accessibility rules. Use approved brand choices and stable names. Build variable aliases and reusable styles; no arbitrary hardcoded overrides.
+3. Components: build native editable Figma components/sets, variants, properties, Auto Layout, constraints and instances, clear semantic names and token references. Include actual relevant disabled/hover/focus/pressed/loading/error/empty/success/offline and size/theme/RTL/localization states; validate resizing, text wrapping and keyboard semantics. Map to code component/API (Code Connect when available) and document composition, misuse and migration. Avoid detached duplicate components.
+4. Storybook: Design Lead specifies catalog, stories, controls, interaction, accessibility, responsive/theme/locale coverage and expected renders. Engineering builds executable stories with existing real components and appropriate safe fixtures, not mock lookalikes. Build and render; run interaction/accessibility/visual and relevant test commands for the installed Storybook version. Use approved equivalent for a non-web platform, document why. Verify Figma/code token and component parity and capture actual results.
+5. Pages and flows: only after approved current foundations, compose validated components and patterns. Explore original brand-specific options, user journeys, hierarchy, interaction, errors, mobile layouts and conversion/trust. No fake research, inaccessible design, dark patterns or unsupported claims. Validate all relevant screen sizes/states, not just hero screens.
+
+## Figma execution and conformance
+
+Use official Figma MCP for design context, variables, components/Code Connect, native write and screenshots as actually exposed. For remote writing verify the current `use_figma` workflow and relevant official skill; for Figwright verify its installed plugin/relay, actual capabilities and trusted source. Use one canonical source. Create/edit editable layers, not a raster mockup as final design. Read back after writes, inspect exact dimensions, token bindings, variant instances, auto layout/constraints, alignment, typography, contrast, overflow/clipping, assets and state/viewport coverage. Render representative screens and compare real implementation using equivalent viewport/data/theme/locale. Use objective acceptance and actual node/source/version, not "looks fine". If readback/render is missing, report PARTIAL or BLOCKED. Do not publish shared libraries or externally mutate unapproved files.
+
+## Controlled changes
+
+Classify every delta. Shared brand/token/component change must be proposed at earliest affected stage; Design Lead researches and gets affected product/content/business/engineering authority via parent. Update approved foundation and downstream Storybook, then pages. Page-only composition of unchanged approved foundations requires page approval, not gratuitous foundation changes. No local CSS, detached variants, unapproved visual assets, snapshots or shell/generator to bypass. New/changed shared imagery must first be reviewed in its brand/asset foundation and demonstrated in Storybook before affected pages. Record stage, predecessor, source revision, surfaces, consumers, states, copy/behavior, acceptance and signed evidence; obtain design approval and current foundation receipt (artifact hashes and verified conformance). The runtime rejects stale predecessor or page contract that writes to registered foundation paths. Review actual consumer impact and invalidate superseded receipts/contracts. Engineering implements only approved specification; design verifier and independent reviewer verify exact candidate. Stop on missing authority/evidence, continue independent safe work.
+
+References to check at execution: https://developers.figma.com/docs/figma-mcp-server/ ; https://developers.figma.com/docs/figma-mcp-server/structure-figma-file/ ; https://github.com/awdr74100/figwright ; https://storybook.js.org/docs/writing-tests/interaction-testing . Check installed versions and supported workflows rather than assume a release or fixed tool list.

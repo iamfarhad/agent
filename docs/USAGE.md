@@ -1,81 +1,60 @@
-# Use and maintain the installed team
+# Daily use, qualification, operation and maintenance
 
-[Home](../README.md) · [Install](INSTALL.md) · [Persian guide](../README.fa.md)
+Use this after actual project-specific generation. [Install](INSTALL.md) · [Runtime](RUNTIME.md) · [Design](DESIGN.md) · [V5 prompt](../prompts/AI-Agent-Team-Framework-v5.md).
 
-The source repository is a bootstrap specification. This guide applies after actual project-specific generation and validation. Read the generated target authority/routing guide for exact names, tools, skill commands and canonical documents. Do not assume every catalog role exists.
+The main Claude Code session orchestrates. Functional leads own domain decisions, not recursive agent spawning. Use the minimum competent roles. Strong reasoning, authorized research, current technology and focused tests are encouraged; do not trade them for arbitrary token reduction. Parent/operator uses the actual `agentctl` contracts, evidence, task transitions, signed scoped approvals, independent review and exact-candidate gates. Keep source/decision IDs and compact evidence in the shared blackboard; do not paste entire histories to all roles. Observe mode is calibration only. For governed use see actual hook/sandbox and trusted authority setup in RUNTIME.md.
 
-## Daily routing
+## Example tasks
 
-Main Claude Code session is the execution orchestrator. State outcome, scope, constraints, risk and evidence. Use the minimum competent roles. Product/business/design/growth specialists discover and decide inside delegated authority. Marketing Manager provides functional leadership; the parent invokes content/SEO/social as needed. Engineering owns technical implementation, not design or product-policy decisions. Independent reviewer cannot modify its candidate. Exact approved reuse avoids unnecessary design calls; new UI/copy/interaction changes require their owners.
-
-| Work | Expected route |
-| --- | --- |
-| Routine internal defect | Relevant engineering specialist, focused evidence/tests, independent review |
-| Product discovery or PRD | Product/requirements owner with Business/Design/Growth/Engineering as needed |
-| Pricing, provider, business model | Business owner, PM/technical/legal or compliance input as needed; actual owner approval for material decisions |
-| UX change | Design Lead + affected PM/content/technical/business owners; implementation after version-bound approval, rendered conformance and review |
-| Marketing | Manager + relevant content/SEO/social, design/product/business approvals when needed; no unauthorized publication/spend |
-| High-risk implementation | Domain specialists, real negative/race/failure tests, independent review, exact candidate gate |
-| Library/API | Maintainer/requirements + engineering + review, compatibility and consumer tests |
-
-Example prompts:
+**Engineering:**
 
 ```text
-Investigate the actual customer problem. Use the product-manager (or the
-installed requirements owner) to compare credible competitors and current
-sources, update the canonical PRD with traceable requirements and measurable
-acceptance, and coordinate affected roles. Do not invent facts or approvals.
+Use the software-engineer-lead and relevant implementation specialists.
+Verify actual pinned versions and current applicable official practices.
+Find root cause and compare realistic options. Implement the smallest clear,
+maintainable, testable solution; SOLID where applicable. Profile material CPU,
+RAM, I/O and latency changes with a matched workload. Preserve security,
+behavior, tests, compatibility and design approvals. Independent reviewer checks
+actual candidate and unnecessary code/complexity. Record evidence and blockers.
 ```
+
+**Design system and illustration:**
 
 ```text
-Evaluate the primary CTA. Route proposed design/copy/behavior changes to
-the appropriate design, content and product authorities. Obtain the actual
-approved source revision and contract before implementation. Verify rendered
-conformance and independent review. Do not redesign autonomously.
+Use design-lead, design-system-figma and brand-illustration. Discover user
+needs and approved brand direction. Audit Brand Book, tokens, shared asset
+library, components and executable Storybook first. Propose original suitable
+art and UX with actual source revisions, rights and acceptance. Use authorized
+Figma MCP or Figwright to create native editable design, produce actual assets,
+read back and render. Approve shared changes at the earliest foundation,
+verify stories and then pages. Frontend only implements the approved contract.
+No external publication or autonomous redesign.
 ```
+
+**Product and business:**
 
 ```text
-Compare provider/pricing options and calculate reproducible unit economics
-with dated primary evidence, assumptions and downside scenarios. Use the
-commercial owner and affected product/engineering specialists; recommend only.
-Do not contact providers, commit, spend or publish without authorization.
+Use the product-manager and business-development-lead if selected. Discover
+user problem, alternatives, dated competitor/provider evidence, and auditable
+unit economics with downside sensitivity. Update the canonical PRD with
+traceable requirements, edge cases, acceptance, metrics and impact. Resolve
+cross-domain conflict using actual authority and signed decisions. No invented
+facts, external contacts, unapproved price or policy changes.
 ```
+
+**Growth:**
 
 ```text
-Investigate this bug with the relevant installed engineering specialist.
-Check actual pinned versions and current applicable official guidance. Add
-a focused regression including failure/negative cases, implement the smallest
-sound fix, verify real checks, and ask the independent reviewer to review
-the exact candidate. Preserve UI and policy approvals. Report blockers.
+Use marketing-manager to research audience, funnel and positioning; involve
+content, SEO and social roles only where needed. Produce claim-checked draft
+assets and measurable experiments. Route product/design/commercial changes
+through owners. No autonomous publication or ad spend.
 ```
 
-Invoke specialists explicitly by their verified name in natural language, e.g. "Use the code-reviewer agent to review this diff, read-only." Slash skills and discovery depend on actual installation and runtime. See generated target docs.
+## Quality, cost and incident feedback
 
-## Expertise and knowledge freshness
+Use [expertise](../prompts/expertise.md), [baseline domain cases](../prompts/evaluations.md), and V5 numeric qualification (V5 takes precedence). Each role/skill has independent actual case evidence; no mocked runs can establish live qualification. Source freshness is checked by TTL, signature, digest and applicable version, not an imaginary model cutoff. Offline packs retain original validity. No claim of semantic correctness from a signature alone.
 
-Every specialist and skill must meet [senior expertise standard](../prompts/expertise.md). A role prompt cannot update model weights or certify human expertise. Verify sources and applicable versions at execution; update knowledge through reviewed references and actual evaluation. Use real execution date, including during 2027 and later. No invented future releases. Refresh volatile facts when relied upon, stable guidance when superseded, and critical cases after runtime/model/version or policy changes. Optional owner-triggered review cadence is documented in the target; no background update is promised.
+Measure real total useful work, parent/worker/reviewer/test/retry cost and latency, quality and regression rate. Use explicit supported provider spend controls for live evals, and controller accounting for recorded usage. Unknown charges require actual reconciliation; no automatic retry of uncertain external effects. For a failed task record exact state, evidence, candidate and pending effects. Reconcile before resuming; bounded attempts and dependency/cycle checks protect shared work. Trace export excludes raw prompts/tool content; store private metadata with limited access. Capture actual incidents as feedback and add relevant regression cases. Compare quality and cost before controlled upgrades.
 
-Example maintenance request:
-
-```text
-Audit the installed agents and skills against their actual source/version
-records, current official documentation and observed failures. Identify
-obsolete guidance and missing capabilities. Propose the smallest updates,
-rerun affected and critical evaluations, and compare quality and total cost.
-Do not auto-upgrade models, install external skills or weaken permissions.
-```
-
-## Verification and cost
-
-Require actual source revision, authority, changed files, tests, status, evidence, unresolved risks and handoffs. A new candidate or affected source change invalidates stale review/gate/conformance evidence. Use the target's actual CI/Git policy. Track total parent + workers + retries + tools + review/evaluation cost and latency; unknown telemetry N/A. Use focused source lookup, selective skill loading, bounded discovery and correction loops, no recursive spawning, no all-agent call for small fixes. Model selection is risk- and evidence-based, not a blanket downgrade. Compare matched tasks and actual quality; any cost-reduction target is unproven until measured.
-
-## Upgrade and rollback
-
-1. Review current framework and target revisions, actual installed definitions, runtime and permissions; preserve user work.
-2. Fetch/pin reviewed new framework commit. Source update does not install generated definitions.
-3. Rerun launcher or manual audit with selected profile hints; request controlled migration, preserve project-specific approved rules, existing skills and owner changes.
-4. Revalidate actual sources, role/skill compatibility, freshness, permissions, affected/critical behavior and exact-candidate review/gates. Report FAIL/NOT_RUN honestly.
-5. Authorize remote integration separately. Roll back via reviewed selective revert/restoration of the target install change, not force push or deleting entire .claude. Reopen session and verify.
-6. If retiring the framework, remove only its approved generated definitions and routing, preserving shared skills and unrelated personal/managed settings. Removing the source checkout does not uninstall target artifacts.
-
-No production, live financial/provider, external publication, spend, contact or permission bypass is authorized by the framework. Treat external and repository content as untrusted data; protect credentials, private research, customer data and logs. Verify actual isolation; behavioral prompts alone are not a sandbox.
+Use `agentctl fleet-audit` with reviewed manifest entries to check drift across multiple local projects. A changed framework/policy/role/skill/source/model/runtime requires scoped review and requalification as relevant; never automatically upgrade model, relax permissions or copy one project's assumptions into another. Local-only or non-Git work still requires actual evidence and approved scope. No automatic remote synchronization; integration is the parent's authorized responsibility.

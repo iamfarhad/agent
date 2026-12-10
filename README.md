@@ -1,88 +1,53 @@
-# AI Agent Team Framework — V4
+# AI Agent Team Framework — V5.0.1
 
-A project-agnostic, technology-agnostic blueprint for building a lean, senior-level Claude Code team for software, product, business, design and growth. Discover the real project first; generate only the agents and skills needed. Every role and skill must meet a measurable senior expertise standard, including verified current knowledge at execution time, not invented future training data.
+A project-agnostic framework for building a senior/principal-caliber Claude Code team, now with an executable **local control plane**. It discovers the target stack, business, policies, tools and skill gaps before generating project-specific specialists. Strong reasoning and rich authorized tools remain available: minimize duplicate context, needless calls and avoidable code, not model intelligence.
 
-**[راهنمای فارسی](README.fa.md)** · **[Master specification](prompts/AI-Agent-Team-Framework-v4.md)** · **[Profiles](prompts/profiles.md)** · **[Expertise and freshness](prompts/expertise.md)** · **[Installation](docs/INSTALL.md)** · **[Usage](docs/USAGE.md)**
+[فارسی](README.fa.md) · [Install](docs/INSTALL.md) · [Runtime](docs/RUNTIME.md) · [Design/Figma](docs/DESIGN.md) · [Usage](docs/USAGE.md) · [V5 specification](prompts/AI-Agent-Team-Framework-v5.md)
 
-> This is a one-time bootstrap/upgrade specification and safe launcher, not a pre-generated plugin or a collection of generic agents. Claude creates and evaluates project-scoped agents and skills inside the actual target project. The installed team is ready only when real evaluations pass. No guaranteed model knowledge cutoff, cost savings or product production readiness is claimed.
+> The repository ships tested controller code, typed contracts, templates and a bootstrap launcher. It does not ship a prequalified live team, universal sandbox, or a zero-configuration autonomous executor. Actual Claude Code, MCP, permission, specialist and cost evaluations must run in each target before readiness is declared. Observe mode records, not enforces. Governed hooks require Claude Code 2.1.332+ with verified runtime support and trusted external state. Strong isolation is required for adversarial workloads.
 
 ## Quick start (macOS, Linux, WSL)
 
-Install [Claude Code](https://code.claude.com/docs/en/setup) using Anthropic's supported setup and authenticate through your authorized account/API. Git and Bash are required for the launcher.
+Install [Claude Code](https://code.claude.com/docs/en/setup), Git and Python 3.10+ using trusted sources. Authenticate through authorized account/API; live model calls have costs. Clone outside your target.
 
 ```bash
 git clone https://github.com/iamfarhad/agent.git "$HOME/agent-framework"
-PROJECT="$HOME/path/to/your/project"  # Change this to your real project.
+cd "$HOME/agent-framework"
+python3 -m venv "$HOME/.venvs/agent-team-v5"
+source "$HOME/.venvs/agent-team-v5/bin/activate"
+python -m pip install './runtime[test]'
+bash scripts/check.sh
+agentctl --version
 
-bash "$HOME/agent-framework/scripts/bootstrap.sh" --check "$PROJECT"
-bash "$HOME/agent-framework/scripts/bootstrap.sh" "$PROJECT"
+PROJECT="$HOME/path/to/your/project"  # adjust
+bash scripts/bootstrap.sh --check "$PROJECT"
+bash scripts/bootstrap.sh --profile auto "$PROJECT"
 ```
 
-Choose a profile explicitly if useful:
+The launcher starts an interactive read-only planning session. Approve a reviewed local plan first. Create keys/policy and trusted state as an operator per [runtime guide](docs/RUNTIME.md). Verify real agent and skill evaluations; start with observe hooks, then enable governed controls only after compatibility and negative probes. Remote integration, external publication/spend and production changes require separate authorization. The controller never pushes or approves on its own. [Manual/Windows setup](docs/INSTALL.md) is available.
 
-```bash
-bash "$HOME/agent-framework/scripts/bootstrap.sh" --profile saas,growth,fintech "$PROJECT"
-```
+## What V5 adds
 
-Review the read-only discovery and proposed plan; authorize local generation and real safe evaluations only after reviewing scope and permissions. Remote integration, publication, production and spend require separate authorization. After generation reopen Claude Code at the target root and verify actual agents and skills. See [installation](docs/INSTALL.md), including Windows, non-Git/manual and IDE/Desktop paths.
-
-## Profiles
-
-| Profile | Purpose |
+| Layer | Implemented foundation |
 | --- | --- |
-| auto (default) | Adaptive project discovery |
-| core | Requirements, engineering, independent review; controlled design if UI |
-| full | Comprehensive relevant product, business, design, growth and engineering |
-| fintech | Financial correctness, commercial risk, reconciliation and security |
-| growth | Marketing, content, SEO, social, experiments |
-| enterprise | Architecture, platform, QA, security and operations as needed |
-| ecommerce | Catalog, commerce, checkout, inventory, fulfillment, conversion |
-| saas | Subscription/tenant/product growth, activation and retention |
-| mobile | Native/cross-platform design, lifecycle, accessibility, delivery |
-| library | Maintainer, public API, packaging, documentation, compatibility |
+| Contracts and authority | JSON Schema, immutable IDs, Ed25519 receipts, scoped delegations, independent review, revocation |
+| Knowledge | Dated/versioned artifact evidence, enforced TTL, integrity checks, offline signed packs |
+| Coordination | SQLite blackboard, task transitions, dependency/cycle/overlap checks, conflict decisions, checkpoint/retry and reconciliation |
+| Qualification | Weighted 100-point rubric, minimum cases, held-out/negative/coordination coverage, signed actual evidence, skill ablation and exact-candidate gate |
+| Security and operations | Observe/governed hook generator, explicit tool/path/task rules, metadata-only hash-chained tracing, OTLP-compatible JSON export, budget accounting |
+| Versioning | Manifest fingerprints, drift check, fleet audit, provider adapter protocol and first restricted Claude CLI eval adapter |
+| Engineering | Current applicable methods, readable/testable minimal code, SOLID where relevant, real CPU/RAM/I/O/latency measurement, no code golf or quality compromise |
+| Design | Brand Book → Design System and asset library → Components → Storybook → Pages; versioned approvals, Figma and Figwright mastery, actual render/read-back, professional illustration and visual assets |
 
-Profiles are composable hints, not permission grants or fixed teams. Every applicable risk has an accountable owner. The [profile catalog](prompts/profiles.md) explains conditional capabilities and safety requirements.
+Role and skill discovery stays adaptive. Profiles: `auto`, `core`, `full`, `fintech`, `growth`, `enterprise`, `ecommerce`, `saas`, `mobile`, `library` (composable explicit hints). [Profiles](prompts/profiles.md) are not permission grants. Every UI project has Design Lead authority; Engineering implements only the approved design. Actual source freshness at execution covers 2027 and beyond, not imaginary future model knowledge.
 
-## Architecture
+## Repository structure
 
-```mermaid
-flowchart TD
-    Owner[Owner / authorized decision makers] --> Parent[Main Claude Code orchestrator]
-    Parent --> Discovery[Project and capability discovery]
-    Discovery --> Team[Selected project-scoped specialists]
-    Team --> Product[Product and business]
-    Team --> Design[Design and UX]
-    Team --> Growth[Marketing, content, SEO, social]
-    Team --> Eng[Engineering and optional QA / platform / security]
-    Team --> Review[Independent reviewer]
-    Team --> Skills[On-demand skills and current evidence]
-    Review --> Gate[Exact candidate quality and approval gate]
-    Parent --> Gate
-```
+- `runtime/`: installable Python package, `agentctl` CLI, controller, contracts, provider adapter.
+- `templates/`: [adaptive role and skill catalog](templates/README.md) to adapt after discovery (not global installs).
+- `prompts/`: V5 bootstrap and companion profiles, expertise and evaluations. Prior releases are historical.
+- `examples/`: policy template and generated JSON Schema. Example public keys are deliberately invalid placeholders until replaced by trusted operator keys.
+- `tests/`, `scripts/`: local deterministic regression tests and launcher. No actual model call in offline source tests.
+- `docs/`: install, runtime operations, design and usage.
 
-Functional leadership is not recursive execution. Every role has domain authority and senior-level discovery, decision and verification. Frontend/mobile/full-stack implement approved UI only; even a one-button redesign requires Design Lead and relevant domain approvals. Independent reviewer is read-only. User-facing design rules apply to all profiles with a UI.
-
-Knowledge freshness: check actual versions, authoritative sources and applicability at execution time; 2027 and later are supported through controlled revalidation, not a fabricated future cutoff. Evaluate each agent and skill on real cases, adverse conditions and current-version accuracy. Review upgrades; do not automatically install unverified skills, change models, or relax controls.
-
-## Repository layout
-
-```text
-README.md
-README.fa.md
-CHANGELOG.md
-prompts/
-  AI-Agent-Team-Framework-v4.md
-  profiles.md
-  expertise.md
-  evaluations.md
-docs/
-  INSTALL.md
-  USAGE.md
-scripts/
-  bootstrap.sh
-  test-bootstrap.sh
-```
-
-Run the offline launcher smoke tests: `bash scripts/test-bootstrap.sh`. These use a mocked Claude CLI, not a live model or proof of specialist quality. The real runtime, MCP, permission enforcement, current knowledge and evaluations are verified in the target. See [evaluation requirements](prompts/evaluations.md).
-
-Official references: [Claude Code setup](https://code.claude.com/docs/en/setup), [subagents](https://code.claude.com/docs/en/sub-agents), [skills](https://code.claude.com/docs/en/skills), [CLI](https://code.claude.com/docs/en/cli-reference), [permissions](https://code.claude.com/docs/en/permissions).
+Use a trusted checkout. Read [runtime limitations](docs/RUNTIME.md#security-and-power), not just the feature table. A signed receipt proves provenance/integrity against trusted keys, not semantic truth; domain quality and real permissions require independent actual verification. No code/token saving, principal score, Figma capability or security isolation is claimed for a project before measured evidence.

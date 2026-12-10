@@ -1,198 +1,87 @@
-# Install and bootstrap the AI Agent Team Framework
+# Installation and migration — V5
 
-[Home](../README.md) · [Persian guide](../README.fa.md) · [Usage and maintenance](USAGE.md)
+[Home](../README.md) · [Runtime and operator guide](RUNTIME.md) · [Design tools](DESIGN.md) · [Usage](USAGE.md) · [فارسی](../README.fa.md)
 
-## 1. Prerequisites and what is installed
+## 1. Prerequisites
 
-Install Git and Claude Code, with a supported account or authorized API/enterprise billing. Bash is required for the launcher (macOS/Linux/WSL); native Windows can use the manual workflow. Choose the real target project and its existing authorized tooling. No particular stack, Git remote, default branch, language, business model or MCP server is required. New Git repositories without an initial commit or remote are supported. Non-Git workspaces use the manual local-only path.
+Git, Python 3.10+, a reviewed project and an authorized Claude Code account/API. Bash is required for the launcher (macOS/Linux/WSL); native Windows may use manual CLI and Python setup. Use the actual supported target stack, test tools and credentials; the framework is independent of them. Install Claude Code from [official setup](https://code.claude.com/docs/en/setup), verify `claude --version`, `claude --help`, and authenticate. Do not pipe unreviewed install scripts or copy private keys into prompts. Managed enterprise policy has precedence.
 
-This source repository contains the complete bootstrap specification and launcher, not generated agents or a marketplace plugin. The target's agents and skills are generated after discovery and owner approval. Review source commit, scripts, existing project hooks and workspace trust before running. Do not install globally, provide credentials in prompts or enable permission bypass.
-
-## 2. Install Claude Code
-
-See [official setup](https://code.claude.com/docs/en/setup) for current requirements and trusted installation methods. Choose one supported method. For an organization use the approved installer.
-
-macOS/Linux/WSL native installer:
-
-```bash
-curl -fsSL https://claude.ai/install.sh | bash
-```
-
-macOS alternative:
-
-```bash
-brew install --cask claude-code
-```
-
-Windows PowerShell:
-
-```powershell
-irm https://claude.ai/install.ps1 | iex
-```
-
-Or:
-
-```powershell
-winget install Anthropic.ClaudeCode
-```
-
-Review official installation code before executing. Open a new terminal, check `git --version`, `claude --version` and `claude --help`. Start Claude Code from a trusted project and complete its authorized authentication flow. Use `/doctor` inside Claude for diagnostics. API usage may incur cost.
-
-## 3. Fetch, select and check the target
+## 2. Install the runtime in a trusted environment
 
 ```bash
 git clone https://github.com/iamfarhad/agent.git "$HOME/agent-framework"
 cd "$HOME/agent-framework"
 git log -1 --oneline
-
-PROJECT="$HOME/path/to/your/project"
-git -C "$PROJECT" status --short
-bash scripts/bootstrap.sh --check "$PROJECT"
+python3 -m venv "$HOME/.venvs/agent-team-v5"
+source "$HOME/.venvs/agent-team-v5/bin/activate"
+python -m pip install './runtime[test]'
+bash scripts/check.sh
+agentctl --version
 ```
 
-Set PROJECT to an existing Git working tree, outside the framework checkout. A nested directory resolves to its Git root; verify the displayed target. A dirty target or no initial commit/remote is warned about, not automatically changed. For a new empty directory, if you want Git, deliberately create it and run `git init` yourself; no commit/remote is required. For non-Git, use the manual procedure.
+Review or pin source and dependency versions per your supply-chain policy. The project uses jsonschema and cryptography, SQLite with JSON functions from Python, and optional pytest for tests. Use an approved package mirror or reviewed offline wheel bundle for air-gapped installation. The controller is local and does not start a daemon or contact providers for ordinary commands. Use an external protected operator environment; same-account access is not isolation.
 
-The preflight checks installed commands, advertised flags, prompt header/end marker, companion presence and target root; it is a sanity check, not a cryptographic integrity, account, permission, capability or evaluation check. Review/pin a trusted commit separately.
-
-## 4. Interactive bootstrap
-
-```bash
-bash scripts/bootstrap.sh "$PROJECT"
-# Or give an explicit profile hint:
-bash scripts/bootstrap.sh --profile full "$PROJECT"
-bash scripts/bootstrap.sh --profile saas,growth,fintech "$PROJECT"
-```
-
-Run only one bootstrap invocation at a time; the examples are alternatives. Supported hints: auto, core, full, fintech, growth, enterprise, ecommerce, saas, mobile, library. Comma-separated overlays are allowed except auto mixed with other values. Claude discovers actual needs and proposes the final composition. No role is installed just because its name appears in a profile. No fixed paths or stack assumptions.
-
-The launcher enters the real target root, starts an interactive plan-mode session with access to the framework's prompts directory, and instructs Claude to read the entire master and three companion files. It does not write target files, change settings, create Git history, configure MCP, push, or automatically approve any operation. Plan Mode and natural-language rules are not a security boundary; inspect effective permissions, hooks and connected tools.
-
-Review discovery: identity, actual versions, existing instructions, project profile, sources and authority, proposed roles/skills, effective tool and path permissions, migration/backup, safety safeguards, independent evaluations and cost plan. Confirm the senior expertise/freshness standard, including actual available versions and sources, not knowledge cutoff claims. Resolve critical gaps before edits.
-
-After reviewing and approving the local plan, send:
-
-```text
-Approve the reviewed local bootstrap plan. Implement the selected V4
-project-scoped agents and skills, preserving existing work and permissions.
-Meet the senior expertise and current-knowledge standard for every agent and
-skill. Use actual safe evaluations and report PASS / FAIL / NOT_RUN / BLOCKED
-with evidence. Stop before any push, protected branch integration, live
-provider or production action, external publication/contact or spending.
-Request separate authorization for those actions.
-```
-
-Approve intended local edits and test commands narrowly. Do not enable bypass or blanket permissions. If runtime requires reloading definitions, inspect changes and start a fresh session. Do not accept simulated subagent conversations as actual runtime results.
-
-## 5. Manual installation (Windows, IDE, Desktop, non-Git)
-
-Obtain the trusted source checkout. Open the actual project in a **local Claude Code** session and provide read access to the four prompt files; avoid copying the master to global memory. CLI example (macOS/Linux/WSL):
-
-```bash
-cd "$HOME/path/to/your/project"
-claude --permission-mode plan --add-dir "$HOME/agent-framework/prompts"
-```
-
-PowerShell:
+Native PowerShell example (adjust paths):
 
 ```powershell
 git clone https://github.com/iamfarhad/agent.git "$HOME\agent-framework"
+Set-Location "$HOME\agent-framework"
+py -3 -m venv "$HOME\agent-team-v5-venv"
+& "$HOME\agent-team-v5-venv\Scripts\python.exe" -m pip install './runtime[test]'
+& "$HOME\agent-team-v5-venv\Scripts\python.exe" -m pytest -q
+& "$HOME\agent-team-v5-venv\Scripts\agentctl.exe" --version
+```
+
+For shell-form hook generation use WSL or a separately reviewed native configuration; Windows hook behavior is not established by these tests.
+
+## 3. Read-only target bootstrap
+
+```bash
+PROJECT="$HOME/path/to/your/project"
+bash scripts/bootstrap.sh --check "$PROJECT"
+bash scripts/bootstrap.sh --profile auto "$PROJECT"
+```
+
+An existing Git working tree can have no initial commit or remote. Nested paths resolve to their Git root; verify the displayed target. Keep the framework checkout outside the target. For a new empty directory you may deliberately initialize Git first; no initial commit is required. Use `--profile full` or `--profile saas,growth,fintech` only as a hint. See [profiles](../prompts/profiles.md).
+
+The launcher opens Claude in Plan Mode with the reviewed source directory available. It never writes target files, modifies permissions, creates branches, installs dependencies or auto-approves. Review actual workspace trust and permissions. Plan mode is not a security sandbox. Preflight is not cryptographic source integrity or runtime qualification.
+
+The audit must include real project identity and current source revisions; selected role/skill/capability gaps; effective permissions, models and tools; canonical design system/asset library; versioned sources/knowledge TTL; operator state and signing authority; migration, test and integration plan; actual gates and cost/quality strategy. Preserve unrelated work. Existing approved decisions are not overwritten.
+
+After reviewing the plan, approve only the intended local bootstrap:
+
+```text
+Implement the approved local V5 plan. Adapt selected agent and skill templates,
+install project-scoped definitions, and integrate the actual reviewed runtime,
+typed contracts, knowledge gates, qualification and design governance. Keep
+strong model reasoning and rich authorized tools. Preserve existing policies
+and work. Use independently verified evidence; do not generate or use operator
+private keys, forge receipts, or claim readiness from mock tests. Stop before
+remote integration, publication, production, external contact or spending;
+obtain separate authorization for live model evaluations and external actions.
+```
+
+## 4. Set up operator state and real controls
+
+Follow [Runtime guide](RUNTIME.md) from a trusted terminal. Generate encrypted signing keys for the actual authorized owner, review and design/domain evaluators; do not share private keys/passphrases with agents. Populate the strict policy from actual scopes and tool names, not example placeholders. Initialize external SQLite state. Use real evidence, decisions, design contracts and task/result records. Configure observe hooks first, review trace/negative probes, and enable governed mode only after verifying Claude Code 2.1.332+ compatibility and actual isolation. Bound workers must have their own task; governed injected skill shell commands are moved to the normal approved tool path. Broad isolated shell requires signed session-bound isolation evidence. Keep existing native permissions. Use broad approved shell within independently enforced isolation when justified; exact commands or read-only tools for narrower roles. Avoid repeated confirmations using signed scoped delegations for reversible routine work; sensitive authority remains separate. No automatic provider credential or external MCP setup.
+
+For UI projects register the distinct Brand Book, Design System (including shared asset library), components, Storybook and page roots; follow [Design guide](DESIGN.md) for official Figma MCP, Figwright, professional illustration and actual conformance. Existing foundations may be audited, not needlessly rebuilt.
+
+## 5. Manual CLI / IDE / Desktop / non-Git
+
+Open the real target project in a **local** Claude Code session. Example (PowerShell adjust paths):
+
+```powershell
 Set-Location "$HOME\path\to\your\project"
-claude --permission-mode plan --add-dir "$HOME\agent-framework\prompts"
+claude --permission-mode plan --add-dir "$HOME\agent-framework"
 ```
 
-In Claude, replace the path with the actual absolute directory:
+On POSIX use `cd "$PROJECT"; claude --permission-mode plan --add-dir "$HOME/agent-framework"`. Review actual supported flags and trust; use approved file access in IDE/Desktop rather than bypassing restrictions. Supply the entire `prompts/AI-Agent-Team-Framework-v5.md` and referenced profiles, expertise, evaluations, runtime/design docs and relevant templates. Request read-only audit first, then approve local changes as above. Non-Git: explicit local-only plan with reviewed inventory/file fingerprints and rollback; no invented Git commit. Ordinary chat or remote Code session may not have local project/CLI/MCP; verify actual capabilities.
 
-```text
-Read the entire AI-Agent-Team-Framework-v4.md, profiles.md, expertise.md and
-evaluations.md from the selected prompts directory. This is a one-time
-bootstrap, not global context. Discover my actual project, stack, policies,
-language, tools and suitable profiles. Start with a read-only audit and plan.
-Apply the senior expertise and current-source requirements to every agent
-and skill. Wait for approval before edits. Require separate authorization
-for external actions or remote integration.
-```
+## 6. Verify real installation and qualification
 
-In VS Code/Cursor use the authorized Claude Code CLI/integration. In Claude Desktop use a local Code session with actual project access. Cloud sessions/ordinary chat may not have local tools, MCP or CI; verify actual availability. If non-Git, request explicit local-only plan, file fingerprints and rollback evidence; do not create remote/history without approval. Use supported file access rather than bypassing restrictions.
+Generated target artifacts include `.claude/agents/`, `.claude/skills/`, small root routing, canonical profile/authority/source/eval docs, reviewed guard integration and safe local config. Exact selected roles and paths depend on discovery. Keep private state, keys, traces, secrets and local configuration out of Git. Reopen Claude Code at target root; inspect actual `/agents` if supported, `/doctor`, `/mcp`, actual name resolution and tool permissions. Run real role, skill and system cases with independent signed evidence. Use the controller's `qualify` and `gate` commands; see [runtime](RUNTIME.md). Source `scripts/check.sh` tests local code and mocked launcher only. It never establishes live expertise, actual sandbox enforcement or Figma conformance. Critical failure or unrun required check blocks readiness. Remote integration needs exact candidate and independent authorization; no force push.
 
-## 6. MCP and research
+## 7. Upgrade and rollback
 
-Use approved existing tools first. The framework does not bundle Figma, web, analytics, issue trackers, providers, MCP endpoints or credentials. Verify necessary tools against actual project and installed Claude Code.
-
-```bash
-claude mcp list
-```
-
-Inside Claude use `/mcp`, `/doctor` and actual supported inspection commands. See [official MCP docs](https://code.claude.com/docs/en/mcp). Example for an authorized HTTP server (replace placeholder with trusted real endpoint):
-
-```bash
-claude mcp add --transport http --scope local approved-design https://YOUR-APPROVED-MCP-ENDPOINT
-```
-
-Never run placeholders or install random servers. Use private local credentials and narrow read/write scopes. Verify authorized research with dated primary sources; absent mandatory capability is a blocker or documented safe alternative, never fabricated access.
-
-## 7. Expected generated artifacts (target only)
-
-```text
-your-project/
-  .claude/
-    agents/          # selected verified roles
-    skills/          # selected skills or reused equivalents
-  docs/agents/       # or existing canonical docs
-    PROJECT.md      # project facts/profile/source map (or equivalent)
-    README.md       # authority, routing, models, permissions, usage
-    evals.md        # actual evaluation evidence
-  CLAUDE.md         # minimal routing, preserve existing rules
-  ...               # scoped validators/guards, knowledge record, ignore rules
-```
-
-Exact paths/role count depend on discovery. Keep existing valid artifacts, avoid duplicate skill folders, do not copy all master text into runtime files. Commit only intended safe project definitions if authorized; never local settings, transcripts or credentials.
-
-## 8. Verify actual installation
-
-From target root (Git project):
-
-```bash
-git status --short
-git diff --stat
-find .claude/agents -name '*.md' -print
-find .claude/skills -name 'SKILL.md' -print
-git ls-files .claude/agents .claude/skills docs/agents
-```
-
-Adjust paths if canonical layout differs. Untracked files won't appear in git ls-files until added. Review exact scope and effective permissions. Reopen Claude Code at target root. Use installed version's available agent/skill inspection (e.g. /agents where supported), /doctor and /mcp. Listing files is not proof of actual invocation. Request real role and skill tests:
-
-```text
-Explicitly invoke the installed requirements/product owner and independent
-reviewer on safe fixtures. Verify the actual resolved identities, permissions,
-skill invocation and expertise evidence. Run the required role/skill/system
-evaluations with the predeclared rubric. Reject outdated or invented future
-knowledge, unauthorized UI changes and fabricated results. Do not publish,
-push, access live data or modify external systems.
-```
-
-See [full acceptance cases](../prompts/evaluations.md). Required failures/unrun cases block readiness. Only separately authorized integration after exact candidate review/CI. No specific branch or gate is assumed. The installer cannot certify quality, security or cost savings itself.
-
-## 9. Maintenance, rollback and troubleshooting
-
-Follow [usage and maintenance](USAGE.md). Updating framework source does not update generated definitions. Review source/target separately, rerun controlled migration and affected/critical evaluations, preserve existing work and approval history. No automatic external install/model upgrade. Revert only reviewed generated changes, never delete the whole .claude directory.
-
-| Problem | Action |
-| --- | --- |
-| claude not found | Official setup, new terminal, PATH |
-| Wrong target | Check real Git root; keep source checkout outside target |
-| Missing prompt/companion | Check out complete reviewed source |
-| Unsupported flags/models/tools | Verify installed version/docs, use safe alternative or mark blocker |
-| Agent/skill absent | Check exact path, name, effective scope/precedence, trust and fresh session |
-| MCP disconnected | Verify trusted server, permissions and revision; block affected work |
-| Stale source or future release | Verify actual version and current dated sources, report unknown if unavailable |
-| Failed evaluation/CI | Preserve evidence, fix cause within budget and rerun; no fake PASS |
-| Interrupted session | Inspect actual candidate/worktree, decisions and pending side effects; no blind retries |
-
-Offline launcher tests (no API calls):
-
-```bash
-cd "$HOME/agent-framework"
-bash scripts/test-bootstrap.sh
-```
-
-They exercise a mocked CLI, not live model knowledge or target evaluations. See [official troubleshooting](https://code.claude.com/docs/en/troubleshooting).
+Fetch and review source changes independently from target. Migrate selected definitions/policy/schema with a reviewed plan, protected state backup and versioned manifest. The controller does not silently reopen older or altered state as current: use a reviewed fresh state and re-register/reissue compatible verified records as appropriate. V4 definitions are not silently replaced or deleted. Keep authorized project rules; V5 supersedes conflicting bootstrap runtime/eval/design guidance. Requalify affected capability and critical workflows, validate candidate and actual gates. Rollback by reviewed selective revert/restoration and restore trusted state consistently; do not delete the whole `.claude` or override personal/managed settings. See [Usage](USAGE.md). For missing flags, models, MCP or test environment, check actual installed versions and report BLOCKED rather than bypassing controls.
