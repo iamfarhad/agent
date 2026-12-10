@@ -1,7 +1,7 @@
 """Portable, versioned JSON Schema contracts. No provider dependency."""
 from jsonschema import Draft202012Validator, FormatChecker, validators
 
-VERSION = "5.1.2"
+VERSION = "5.1.3"
 MAX_INTEGER = 2**53 - 1  # Portable exact JSON integer, also safely within SQLite's range.
 ID = {"type": "string", "pattern": r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}(?![\s\S])"}
 TEXT = {"type": "string", "minLength": 1, "maxLength": 20000}

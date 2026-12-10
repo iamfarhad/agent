@@ -1,5 +1,12 @@
 # Changelog
 
+## V5.1.3 — Easy installation and explicit branch selection
+
+- Add a root `install.sh` for first setup and upgrades: defaults to the target working directory, prepares/reuses a version-specific Python environment, needs no activation, and starts a reviewed Claude Code Plan Mode session. `--gui` copies/prints a complete instruction with absolute runtime path; if CLI is absent use GUI instead. `--check` is read-only and does not invoke Claude. Older environments and project data are not overwritten by runtime setup.
+- Detect the local repository's default installation branch (cached origin HEAD, unambiguous conventional branch, or sole branch for local-only repositories). Reject stale/ambiguous metadata, detached HEAD, wrong branches and ongoing Git operations before installation. Explicit alternate-branch override respects project policy. Never switch, create, commit, push or move earlier install work automatically; pin root/branch in the plan and recheck during approved installation. Daily task branch policy is unchanged.
+- Simplify bilingual quick start, upgrade, Desktop/Cursor, greenfield and manual setup documentation. Retain protected operator steps, qualification, actual interface verification and separate remote/live approval. Controller logic and contract schema unchanged; runtime version metadata is 5.1.3.
+- Add offline installer tests and additional branch preflight/negative regression cases to source validation; fake Python install, Claude and clipboard are not live service tests.
+
 ## V5.1.2 — Reusable workflows and local interfaces
 
 - Add reusable greenfield, existing project, installation approval, new feature, redesign, bugfix, review and real qualification entry prompts. Detect truly empty unborn worktrees conservatively and allow explicit workflow selection. Daily modes load only the relevant workflow, not the full bootstrap.

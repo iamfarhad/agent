@@ -23,7 +23,7 @@ chmod +x "$tmp/bin/claude"
 export PATH="$tmp/bin:$PATH"
 script="$tmp/source/scripts/bootstrap.sh"
 target="$tmp/project with spaces"
-git -C "$target" init -q
+git -C "$target" init -q -b main
 git -C "$target" -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -qm fixture
 git -C "$tmp/greenfield" init -q
 for path in "$tmp/unborn with files" "$tmp/unborn staged" "$tmp/unborn ignored"; do git -C "$path" init -q; done
@@ -87,6 +87,8 @@ printf 'Unexpected CLI call\n' >&2
 exit 91
 NOCLI
 rm -f "$CAPTURE"
+bash "$script" --check "$target" > "$tmp/check" 2>&1
+grep -q 'Preflight passed' "$tmp/check"
 bash "$script" --prompt-only --profile full,fintech "$tmp/greenfield" > "$tmp/gui" 2> "$tmp/gui-log"
 grep -Fq 'prompts/workflows/greenfield.md' "$tmp/gui"
 grep -Fq 'Requested profile hint: full,fintech' "$tmp/gui"
@@ -101,6 +103,73 @@ if grep -Fq 'AI-Agent-Team-Framework-v5.md' "$tmp/gui"; then echo 'FAIL: GUI dai
 mv "$tmp/claude-original" "$tmp/bin/claude"
 chmod +x "$tmp/bin/claude"
 reject() { if bash "$script" "$@" >/dev/null 2>&1; then echo "FAIL: accepted $*" >&2; exit 1; fi; }
+# Bootstrap selects the default branch, not an arbitrary current feature branch.
+# Git and target files must remain unchanged on every rejection.
+git -C "$target" switch -qc feature/setup
+printf 'keep this work\n' > "$target/local-change.txt"
+rm -f "$CAPTURE"
+reject "$target"
+reject --check "$target"
+reject --prompt-only "$target"
+[[ ! -e "$CAPTURE" && $(git -C "$target" branch --show-current) == feature/setup ]]
+[[ $(cat "$target/local-change.txt") == 'keep this work' ]]
+bash "$script" --check --branch current "$target" > "$tmp/check" 2>&1
+grep -Fxq 'Installation branch: feature/setup (no automatic branch changes)' "$tmp/check"
+bash "$script" --prompt-only --branch feature/setup "$target" > "$tmp/gui" 2> "$tmp/gui-log"
+grep -Fq 'approved installation branch is exactly "feature/setup"' "$tmp/gui"
+grep -Fq 'does not authorize creating/switching branches' "$tmp/gui"
+bash "$script" --workflow feature "$target" > "$tmp/check" 2>&1
+grep -Fq 'prompts/workflows/feature.md' "$CAPTURE"
+reject --workflow feature --branch current "$target"
+reject --branch main "$target"
+rm "$target/local-change.txt"
+git -C "$target" switch -q main
+# Prefer configured non-main remote default; never fetch or create that branch.
+git -C "$target" remote add origin https://example.invalid/repo.git
+git -C "$target" branch develop
+git -C "$target" update-ref refs/remotes/origin/develop HEAD
+git -C "$target" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/develop
+reject --check "$target"
+git -C "$target" switch -q develop
+bash "$script" --check "$target" > "$tmp/check" 2>&1
+grep -Fxq 'Installation branch: develop (no automatic branch changes)' "$tmp/check"
+# If HEAD changes between planning and installation the instruction must require recheck.
+bash "$script" --prompt-only "$target" > "$tmp/gui" 2> "$tmp/gui-log"
+grep -Fq 'again before every installation/migration edit' "$tmp/gui"
+# Stale cached HEAD is not treated as an authoritative branch.
+git -C "$target" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/missing
+reject --check "$target"
+bash "$script" --check --branch develop "$target" > "$tmp/check" 2>&1
+# Remote-only conventional main cannot be silently replaced by the feature branch.
+git -C "$target" symbolic-ref -d refs/remotes/origin/HEAD
+git -C "$target" update-ref refs/remotes/origin/main HEAD
+reject --check "$target"
+git -C "$target" remote remove origin
+git -C "$target" switch -q main
+# A tag named main must not make the attached branch look like heads/main.
+git -C "$target" tag main
+bash "$script" --check "$target" > "$tmp/check" 2>&1
+grep -Fxq 'Installation branch: main (no automatic branch changes)' "$tmp/check"
+git -C "$target" tag -d main >/dev/null
+git -C "$target" branch master
+reject --check "$target"
+bash "$script" --check --branch main "$target" > "$tmp/check" 2>&1
+git -C "$target" branch -D master >/dev/null
+# Detached HEAD and in-progress Git operations are not installation targets.
+git -C "$target" switch --detach -q HEAD
+reject --check "$target"
+reject --check --branch current "$target"
+git -C "$target" switch -q main
+printf '%s\n' "$(git -C "$target" rev-parse HEAD)" > "$target/.git/MERGE_HEAD"
+reject --check "$target"
+rm "$target/.git/MERGE_HEAD"
+# Remote with unknown default and no conventional branch must be explicitly resolved.
+git -C "$tmp/non-git" init -q -b custom
+git -C "$tmp/non-git" -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -qm fixture
+git -C "$tmp/non-git" remote add origin https://example.invalid/repo.git
+reject --check "$tmp/non-git"
+git -C "$tmp/non-git" remote remove origin
+rm -rf "$tmp/non-git/.git"
 reject --workflow unknown "$target"
 reject --workflow
 reject --workflow feature --profile full "$target"

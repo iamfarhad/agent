@@ -6,20 +6,34 @@
 
 Git, Python 3.10+, a reviewed project and an authorized Claude Code account/API. Bash is required for the launcher (macOS/Linux/WSL); native Windows may use manual CLI and Python setup. Use the actual supported target stack, test tools and credentials; the framework is independent of them. Install Claude Code from [official setup](https://code.claude.com/docs/en/setup), verify `claude --version`, `claude --help`, and authenticate. Do not pipe unreviewed install scripts or copy private keys into prompts. Managed enterprise policy has precedence.
 
-## 2. Install the runtime in a trusted environment
+## 2. Recommended: one installer for setup and upgrades
+
+Clone and review the framework outside the target once. From the actual project root (or supply the target path as the final argument):
 
 ```bash
 git clone https://github.com/iamfarhad/agent.git "$HOME/agent-framework"
+cd /path/to/your/project
+bash "$HOME/agent-framework/install.sh"
+```
+
+The installer first runs read-only project, profile, workflow and branch preflight. It prepares the matching Python environment at `$HOME/.venvs/agent-team-v5-5.1.3` or reuses it if its executable and version are verified. No shell activation, global Python changes, sudo, automatic updates, or install of test dependencies is needed. The first run downloads build/runtime dependencies from the configured Python package source; review/pin dependencies or use an approved mirror/offline wheel bundle according to your supply-chain policy. Earlier environments are not overwritten or removed. If a partial/corrupt environment exists, the installer stops and tells the operator where to inspect/rename it after stopping dependent sessions. It never deletes a project or runtime to retry. The normal install then starts Claude in Plan Mode; approve the reviewed local plan. If the CLI is absent, it produces a GUI prompt. `--gui` selects GUI explicitly (copies via `pbcopy` when available), `--prompt-only` prints the prompt, and `--check` validates the target without creating an environment or invoking Claude. `--profile auto` and `--workflow auto` are defaults. For new products first initialize the intended Git directory with `git init -b main`; the installer never initializes or switches Git itself.
+
+The installer handles local runtime preparation, not signing authority, real project permissions, actual MCP setup or independent qualification. The owner reviews the plan before any project edits and performs necessary protected operator steps. Do not equate the installer exit code or successful GUI copy with project installation completion.
+
+### Advanced/manual runtime setup and source tests
+
+For developer/offline source validation, use a separate reviewed environment with test extras:
+
+```bash
 cd "$HOME/agent-framework"
-git log -1 --oneline
-python3 -m venv "$HOME/.venvs/agent-team-v5"
-source "$HOME/.venvs/agent-team-v5/bin/activate"
+python3 -m venv "$HOME/.venvs/agent-team-v5-tests"
+source "$HOME/.venvs/agent-team-v5-tests/bin/activate"
 python -m pip install './runtime[test]'
 bash scripts/check.sh
 agentctl --version
 ```
 
-Review or pin source and dependency versions per your supply-chain policy. The project uses jsonschema and cryptography, SQLite with JSON functions from Python, and optional pytest for tests. Use an approved package mirror or reviewed offline wheel bundle for air-gapped installation. The controller is local and does not start a daemon or contact providers for ordinary commands. Use an external protected operator environment; same-account access is not isolation.
+The project uses jsonschema and cryptography, SQLite with JSON functions from Python, and optional pytest for tests. The controller is local and does not start a daemon or contact providers for ordinary commands. Use an external protected operator environment; same-account access is not isolation.
 
 Native PowerShell example (adjust paths):
 
@@ -34,7 +48,7 @@ py -3 -m venv "$HOME\agent-team-v5-venv"
 
 For shell-form hook generation use WSL or a separately reviewed native configuration; Windows hook behavior is not established by these tests.
 
-## 3. Read-only target bootstrap
+## 3. Read-only target bootstrap (advanced/manual launcher)
 
 ```bash
 PROJECT="$HOME/path/to/your/project"
@@ -44,7 +58,9 @@ bash scripts/bootstrap.sh --profile auto "$PROJECT"
 
 An existing Git working tree can have no initial commit or remote. Nested paths resolve to their Git root; verify the displayed target. Keep the framework checkout outside the target. For a new empty directory you may deliberately initialize Git first; no initial commit is required. Use `--profile full` or `--profile saas,growth,fintech` only as a hint. See [profiles](../prompts/profiles.md).
 
-The launcher checks the complete required source-file inventory and resolves the actual target Git root independently of ambient Git repository/index overrides. These are preflight sanity checks, not signature or sandbox verification. The launcher opens Claude in Plan Mode with the reviewed source directory available. It never writes target files, modifies permissions, creates branches, installs dependencies or auto-approves. Review actual workspace trust and permissions. Plan mode is not a security sandbox. Preflight is not cryptographic source integrity or runtime qualification.
+**Installation branch policy.** Bootstrap/migration defaults to the real attached default branch, not an automatically generated feature branch. The local cached `origin/HEAD` is preferred; if absent, use an unambiguous `main`/`master` (local or origin tracking), or a sole branch for a repository without origin. A new local unborn repository retains its initial branch. Stale/ambiguous defaults, detached HEAD, mismatched branches and in-progress Git operations stop bootstrap. The launcher never fetches to discover the default or changes the target's Git state. Verify stale/ambiguous remote metadata with the repository owner and pass `--branch NAME` if needed. If you are on a feature branch, first review `git status` and your pending/committed changes; switch manually only when safe. Do not automatically cherry-pick, merge, delete, stash or discard a previous install branch. For protected/default-branch policies requiring separate reviewed branches, explicitly select the permitted branch and pass `--branch current` (or its literal name). The approved exact root and branch are recorded in the launch instruction and must be rechecked before every installation/migration edit. No Git integration is authorized by local install approval. These later model checks are instructions, not a native security boundary. Daily workflows do not require the default branch and retain the project's normal Git policy.
+
+The launcher checks the complete required source-file inventory and resolves the actual target Git root independently of ambient Git repository/index overrides. These are preflight sanity checks, not signature or sandbox verification. The launcher opens Claude in Plan Mode with the reviewed source directory available. `--check` does not require or run the standalone Claude CLI. It prefers the matching versioned managed runtime when present and reports its absolute executable path; a manual runtime may instead be supplied on PATH. It never writes target files, modifies permissions, creates branches, installs dependencies or auto-approves. Review actual workspace trust and permissions. Plan mode is not a security sandbox. Preflight is not cryptographic source integrity or runtime qualification.
 
 The audit must include real project identity and current source revisions; architecture/DBA applicability, authoritative ADR/schema/migration roots and domain approval owners; selected role/skill/capability gaps; effective permissions, models and tools; canonical design system/asset library; versioned sources/knowledge TTL; operator state and signing authority; migration, test and integration plan; actual gates and cost/quality strategy. Preserve unrelated work. Existing approved decisions are not overwritten.
 
@@ -82,7 +98,7 @@ Set-Location "$HOME\path\to\your\project"
 claude --permission-mode plan --add-dir "$HOME\agent-framework"
 ```
 
-On POSIX use `cd "$PROJECT"; claude --permission-mode plan --add-dir "$HOME/agent-framework"`. Review actual supported flags and trust; use approved file access in IDE/Desktop rather than bypassing restrictions. Supply the entire `prompts/AI-Agent-Team-Framework-v5.md` and referenced profiles, expertise, evaluations, runtime/design docs and relevant templates. Request read-only audit first, then approve local changes as above. Non-Git: explicit local-only plan with reviewed inventory/file fingerprints and rollback; no invented Git commit. Ordinary chat or remote Code session may not have local project/CLI/MCP; verify actual capabilities.
+On POSIX use `cd "$PROJECT"; claude --permission-mode plan --add-dir "$HOME/agent-framework"`. Review actual supported flags and trust; use approved file access in IDE/Desktop rather than bypassing restrictions. Select and verify the owner-approved installation branch before proceeding; manual launch has no deterministic branch preflight. Supply the entire `prompts/AI-Agent-Team-Framework-v5.md` and referenced profiles, expertise, evaluations, runtime/design docs and relevant templates. Request read-only audit first, then approve local changes as above. Non-Git: explicit local-only plan with reviewed inventory/file fingerprints and rollback; no invented Git commit. Ordinary chat or remote Code session may not have local project/CLI/MCP; verify actual capabilities.
 
 ## 6. Verify real installation and qualification
 
@@ -90,4 +106,4 @@ Generated target artifacts include `.claude/agents/`, `.claude/skills/`, small r
 
 ## 7. Upgrade and rollback
 
-Before upgrading, stop live workers, reconcile all outstanding mutating tool calls and uncertain effects using the old reviewed runtime, and securely back up state. Since 5.1.1 hook call correlation binds mode, session, role and worker; old pending call IDs do not automatically match new hook events. V5.1.2 adds workflow/interface guidance and launcher behavior; runtime version metadata matches 5.1.2, while controller behavior and schema are unchanged. Reinstall the matching runtime and update/review the project manifest and local workflow routing. Do not mix hook/runtime versions in an active session. Fetch and review source changes independently from target. Migrate selected definitions/policy/schema with a reviewed plan, protected state backup and versioned manifest. The controller does not silently reopen older or altered state as current: use a reviewed fresh state and re-register/reissue compatible verified records as appropriate. V4 definitions are not silently replaced or deleted. Keep authorized project rules; V5 supersedes conflicting bootstrap runtime/eval/design guidance. Requalify affected capability and critical workflows, validate candidate and actual gates. Rollback by reviewed selective revert/restoration and restore trusted state consistently; do not delete the whole `.claude` or override personal/managed settings. See [Usage](USAGE.md). For missing flags, models, MCP or test environment, check actual installed versions and report BLOCKED rather than bypassing controls.
+Before upgrading, stop live workers, reconcile all outstanding mutating tool calls and uncertain effects using the old reviewed runtime, and securely back up state. Since 5.1.1 hook call correlation binds mode, session, role and worker; old pending call IDs do not automatically match new hook events. V5.1.3 adds the simple installer and explicit default-branch policy, retaining V5.1.2 workflows and GUI support; runtime version metadata matches 5.1.3, while controller behavior and schema are unchanged. After reviewing the source, run `git -C "$HOME/agent-framework" pull --ff-only` and then `bash "$HOME/agent-framework/install.sh"` from the target on its approved installation branch (or add `--gui`). The installer prepares a separate versioned runtime; it does not overwrite previous environments. Update/review the project manifest, actual hook interpreter path and local workflow routing. If an earlier bootstrap created a feature branch, inspect and preserve its changes; either deliberately migrate selected reviewed commits under project policy or rerun on the default branch. The installer will not transfer or remove them. Do not mix hook/runtime versions in an active session. Fetch and review source changes independently from target. Migrate selected definitions/policy/schema with a reviewed plan, protected state backup and versioned manifest. The controller does not silently reopen older or altered state as current: use a reviewed fresh state and re-register/reissue compatible verified records as appropriate. V4 definitions are not silently replaced or deleted. Keep authorized project rules; V5 supersedes conflicting bootstrap runtime/eval/design guidance. Requalify affected capability and critical workflows, validate candidate and actual gates. Rollback by reviewed selective revert/restoration and restore trusted state consistently; do not delete the whole `.claude` or override personal/managed settings. See [Usage](USAGE.md). For missing flags, models, MCP or test environment, check actual installed versions and report BLOCKED rather than bypassing controls.

@@ -1,64 +1,54 @@
-# فریم‌ورک تیم حرفه‌ای Agent و Skill — نسخه V5.1.2
+# فریم‌ورک تیم حرفه‌ای Agent و Skill — نسخه V5.1.3
 
 [English](README.md) | [نصب کامل](docs/INSTALL.md) | [Runtime و کنترل‌های اجرایی](docs/RUNTIME.md) | [طراحی، Figma و تصویرسازی](docs/DESIGN.md) | [معماری و DBA](docs/ARCHITECTURE.md) | [استفاده](docs/USAGE.md) | [Desktop و Cursor](docs/INTERFACES.md) | [پرامپت‌های آماده](prompts/workflows/README.md) | [گزارش بازبینی 5.1.1](docs/REVIEW-5.1.1.md)
 
 V5 مستقل از پروژه است و علاوه بر پرامپت و قالب‌های تخصصی، هسته اجرایی قابل نصب با Python و SQLite دارد. قدرت مدل عمداً کاهش داده نمی‌شود؛ بهینه‌سازی از طریق کاهش Context تکراری، استفاده هدفمند از ابزارها، Skillهای تخصصی، کد ساده و ارزیابی واقعی انجام می‌شود. دسترسی پژوهش و ابزارهای مهندسی در چارچوب مجوز واقعی پروژه حفظ می‌شود. کنترل‌ها برای اعتبار تصمیمات، عملیات خارج از اختیار، تغییر خودسرانه طراحی و نتایج تأییدنشده هستند.
 
-## نصب سریع
+## نصب سریع (مک، لینوکس و WSL)
 
-ابتدا Git، Python 3.10+ و [Claude Code](https://code.claude.com/docs/en/setup) را از منبع معتبر نصب کنید. در مک، لینوکس یا WSL:
+پیش‌نیاز: Git و Python 3.10 یا جدیدتر. برای کار در ترمینال، [Claude Code](https://code.claude.com/docs/en/setup) را نصب و وارد حساب شوید. برای Desktop و Cursor داشتن CLI جداگانه ضروری نیست. فریم‌ورک را یک بار خارج از پروژه دریافت و بررسی کنید:
 
 ```bash
 git clone https://github.com/iamfarhad/agent.git ~/agent-framework
-cd ~/agent-framework
-python3 -m venv ~/.venvs/agent-team-v5
-source ~/.venvs/agent-team-v5/bin/activate
-python -m pip install './runtime[test]'
-bash scripts/check.sh
-agentctl --version
-
-PROJECT="$HOME/path/to/your/project"
-bash scripts/bootstrap.sh --check "$PROJECT"
-bash scripts/bootstrap.sh --profile auto "$PROJECT"
+cd /path/to/your/project
+bash ~/agent-framework/install.sh
 ```
 
-مسیر پروژه واقعی را جایگزین کنید. ریپوی فریم‌ورک خارج از پروژه مقصد باشد. Claude در Plan Mode باز می‌شود؛ ابتدا برنامه و دسترسی‌ها را بررسی کنید. کلیدهای امضا و policy واقعی را در محیط مورد اعتماد اپراتور مطابق [راهنمای Runtime](docs/RUNTIME.md) بسازید. اسکریپت خودش مجوز یا Push نمی‌دهد. پس از تأیید برنامه، تعریف ایجنت‌ها و Skillهای پروژه ساخته می‌شود؛ اجرای واقعی ارزیابی و تنظیم Hookها و MCP طبق مستندات ضروری است. نصب صرفاً پرامپت نیست، اما خودکار بودن کامل کل فرایند یا آماده‌بودن تیم بدون تست واقعی ادعا نمی‌شود.
+همین دستور محیط Python متناسب با نسخه را آماده یا از محیط موجود استفاده می‌کند، پروژه، شاخه و Workflow را تشخیص می‌دهد و Claude را در Plan Mode باز می‌کند. دیگر لازم نیست virtualenv بسازید، آن را فعال کنید یا pip را دستی اجرا کنید. پس از بررسی، برنامه نصب محلی را تأیید کنید. کلیدها و state مورد اعتماد، Hook، MCP و ارزیابی واقعی همچنان باید در محیط مجاز طبق [راهنمای نصب](docs/INSTALL.md) بررسی شوند؛ نصب به‌معنی آماده‌بودن کامل تیم یا مجوز انتشار نیست.
+
+**شاخه نصب:** پیش‌فرض شاخه اصلی واقعی پروژه است (معمولاً `main` یا `master`، یا شاخه مشخص‌شده توسط `origin/HEAD` محلی). نصب روی شاخه feature به‌صورت پیش‌فرض متوقف می‌شود. هیچ شاخه‌ای خودکار ساخته یا عوض نمی‌شود و تغییرات موجود stash یا منتقل نمی‌شوند. اگر سیاست پروژه نصب روی شاخه دیگری را لازم می‌داند، پس از انتخاب آگاهانه آن از `--branch current` یا `--branch NAME` استفاده کنید. کارهای روزمره فیچر طبق Git Workflow خود پروژه ادامه پیدا می‌کنند.
 
 ## شروع پروژه از صفر (Greenfield)
 
 ```bash
 mkdir -p ~/Projects/my-product
 cd ~/Projects/my-product
-git init
-bash ~/agent-framework/scripts/bootstrap.sh --profile auto "$(pwd)"
+git init -b main
+bash ~/agent-framework/install.sh
 ```
 
-پوشه واقعاً خالی و بدون Commit به‌صورت خودکار Greenfield تشخیص داده می‌شود. در پروژه‌ای که فایل دارد ولی عمداً از صفر شروع می‌کنید، `--workflow greenfield` را صریحاً اضافه کنید. پیش از انتخاب تکنولوژی و طراحی، Orchestrator درباره محصول، مدل کسب‌وکار، کاربران، نیازمندی‌ها و محدودیت‌ها سؤال می‌پرسد. ابتدا نصب تیم را تأیید کنید، سپس مرحله‌های ساخت محصول را جداگانه تأیید کنید.
+پوشه واقعاً خالی و بدون Commit خودکار Greenfield تشخیص داده می‌شود. در پروژه‌ای که فایل دارد ولی عمداً از صفر شروع می‌کنید، `--workflow greenfield` را اضافه کنید. ابتدا برنامه نصب تیم، سپس مراحل ساخت محصول را تأیید کنید.
 
 ## استفاده در Claude Desktop و Cursor
 
-یک بار تیم را روی پروژه واقعی نصب کنید؛ پس از نصب، Claude Desktop در تب Code و افزونه رسمی Claude Code در Cursor یا VS Code می‌توانند همان فایل‌های پروژه (`CLAUDE.md` و `.claude/agents/` و `.claude/skills/`) را در جلسه محلی بخوانند. پروژه را از ریشه صحیح باز کنید؛ برای نصب اولیه Worktree جداگانه را خاموش نگه دارید. Agent داخلی Cursor و Chat معمولی Claude جایگزین Claude Code نیستند.
-
-برای آغاز نصب در پنل گرافیکی به جای CLI:
+در پوشه واقعی پروژه و شاخه موردنظر:
 
 ```bash
-cd ~/agent-framework
-PROJECT="$HOME/path/to/your/project"
-bash scripts/bootstrap.sh --prompt-only --profile auto "$PROJECT" | pbcopy
+bash ~/agent-framework/install.sh --gui
 ```
 
-در مک، متن تولیدشده در Clipboard قرار می‌گیرد. همان پروژه را در محیط Code باز کنید، Plan Mode را انتخاب کنید و دسترسی خواندن پوشه فریم‌ورک را از مسیر رسمی همان محیط بدهید؛ سپس متن را Paste کنید. این فرمان به CLI کلاد نیاز ندارد و خودش نصب را انجام نمی‌دهد. برای محیط‌های دیگر خروجی را بدون `pbcopy` کپی کنید. نسخه موتور GUI، MCP، Python، Hook و سیاست‌های واقعی باید جداگانه بررسی شوند. [راهنمای کامل نصب در محیط‌های مختلف](docs/INTERFACES.md).
+در مک، متن آماده در Clipboard کپی می‌شود. همان پروژه و شاخه را در تب Code برنامه Claude Desktop یا افزونه رسمی Claude Code در Cursor/VS Code باز کنید، Worktree جداگانه را برای نصب اولیه خاموش بگذارید، Plan Mode را انتخاب کنید و دسترسی خواندن فریم‌ورک را از مسیر رسمی همان محیط بدهید؛ سپس متن را Paste کنید. در محیط بدون Clipboard پشتیبانی‌شده، پرامپت چاپ می‌شود. `--prompt-only` همیشه پرامپت را چاپ می‌کند. نیازی به نصب مجدد برای تغییر IDE نیست. Agent داخلی Cursor و Chat معمولی Claude جایگزین Claude Code نیستند. [راهنمای کامل](docs/INTERFACES.md).
 
 ## کارهای روزمره بدون پرامپت بلند
 
 پس از نصب واقعی تیم، از مسیرهای آماده استفاده کنید:
 
 ```bash
-bash ~/agent-framework/scripts/bootstrap.sh --workflow feature "$PROJECT"
-bash ~/agent-framework/scripts/bootstrap.sh --workflow redesign "$PROJECT"
-bash ~/agent-framework/scripts/bootstrap.sh --workflow bugfix "$PROJECT"
-bash ~/agent-framework/scripts/bootstrap.sh --workflow review "$PROJECT"
-bash ~/agent-framework/scripts/bootstrap.sh --workflow evaluate "$PROJECT"
+bash ~/agent-framework/scripts/bootstrap.sh --workflow feature "$PWD"
+bash ~/agent-framework/scripts/bootstrap.sh --workflow redesign "$PWD"
+bash ~/agent-framework/scripts/bootstrap.sh --workflow bugfix "$PWD"
+bash ~/agent-framework/scripts/bootstrap.sh --workflow review "$PWD"
+bash ~/agent-framework/scripts/bootstrap.sh --workflow evaluate "$PWD"
 ```
 
 در پنل Desktop/Cursor هم کافی است بگویید «با Workflow feature این قابلیت را اضافه کن» یا «با Workflow evaluate تیم را ارزیابی کن». نصب باید مسیر مستندات Workflowهای پروژه را در `CLAUDE.md` مشخص کند. این دستورها صرفاً مسیر کار را انتخاب می‌کنند، نه مجوز انتشار یا اقدام حساس. برای پروژه نصب‌شده لازم نیست هر بار کل مستر پرامپت یا تمام ایجنت‌ها بارگذاری شوند. [فهرست پرامپت‌ها](prompts/workflows/README.md).
@@ -68,7 +58,7 @@ bash ~/agent-framework/scripts/bootstrap.sh --workflow evaluate "$PROJECT"
 `auto` تشخیص خودکار؛ `core` تیم اصلی؛ `full` تیم جامع مرتبط؛ `fintech` مالی؛ `growth` رشد؛ `enterprise` سازمانی؛ `ecommerce` فروشگاه؛ `saas` سرویس اشتراکی؛ `mobile` موبایل؛ `library` کتابخانه. می‌توانید پروفایل‌های صریح را ترکیب کنید:
 
 ```bash
-bash ~/agent-framework/scripts/bootstrap.sh --profile saas,growth,fintech "$PROJECT"
+bash ~/agent-framework/install.sh --profile saas,growth,fintech
 ```
 
 فقط نقش‌های موردنیاز فعال می‌شوند؛ شکاف تخصصی با ابزار، اسکریپت، Skill یا Agent مناسب پوشش داده می‌شود. هیچ سقف مصنوعی برای قدرت مدل وجود ندارد. مدل، Effort و بودجه متناسب با ریسک و نتایج تست انتخاب می‌شوند؛ بودجه ثبت‌شده به‌تنهایی سقف قطعی ارائه‌دهنده مدل نیست.
@@ -89,9 +79,13 @@ bash ~/agent-framework/scripts/bootstrap.sh --profile saas,growth,fintech "$PROJ
 
 آزمون‌های آفلاین کد Runtime و Launcher از آزمون واقعی مدل جدا هستند. هر Agent و Skill باید در پروژه مقصد با داده مصنوعی و ابزار واقعی ارزیابی شود؛ تا قبل از اجرای تمام موارد اجباری، وضعیت READY اعلام نشود. انتشار، عملیات مالی یا Production و هزینه‌های بیرونی نیازمند مجوز جداگانه هستند.
 
-## ارتقا به 5.1.2
+## ارتقا به 5.1.3
 
-نسخه 5.1.2 پرامپت‌ها و Launcher را تکمیل می‌کند؛ منطق کنترل اجرایی تغییر نکرده اما نسخه Runtime برای هماهنگی Manifest به 5.1.2 رسیده است. پس از دریافت نسخه جدید، بسته Python را مجدداً نصب و برنامه مهاجرت مسیرهای Workflow و Manifest را در پروژه تأیید کنید.
+ابتدا جلسات فعال را ببندید، عملیات نیمه‌کاره را در Runtime قبلی تعیین تکلیف کنید و از state مورد اعتماد نسخه پشتیبان بگیرید. فریم‌ورک را به‌روز و در پوشه پروژه روی شاخه نصب، همان دستور نصب را اجرا کنید:
 
+```bash
+git -C ~/agent-framework pull --ff-only
+bash ~/agent-framework/install.sh
+```
 
-ابتدا اجرای عامل‌ها را متوقف و عملیات نیمه‌کاره را در Runtime قبلی تعیین تکلیف کنید. از state مورد اعتماد نسخه پشتیبان بگیرید. فریم‌ورک و بسته Python را به‌روز کنید، `bash scripts/check.sh` را اجرا کنید و برنامه مهاجرت و ارزیابی مجدد پروژه را تأیید کنید. Manifest و گواهی نسخه قدیمی را به‌عنوان تأیید نسخه جدید استفاده نکنید. اصلاحات نسخه 5.1.1 در کنترل وابستگی، هزینه، بازیابی، اعتبار ارزیابی و نصب حفظ شده‌اند. نسخه 5.1.2 نیز قدرت تحلیل مدل را کاهش نمی‌دهد.
+برای Desktop/Cursor به فرمان دوم `--gui` اضافه کنید. Runtime نسخه جدید در محیط جداگانه آماده می‌شود و محیط قبلی خودکار حذف یا بازنویسی نمی‌شود. برنامه مهاجرت تیم و Manifest را تأیید و نسخه جدید را در محیط واقعی ارزیابی کنید. اگر نصب قبلی روی شاخه feature انجام شده است، ابتدا `git status` و تغییرات آن را بررسی کنید؛ نصب‌کننده هیچ Commit یا تغییر قبلی را خودکار به main منتقل نمی‌کند. اگر سیاست اجازه می‌دهد و شاخه پاک است، خودتان به شاخه پیش‌فرض بروید و نصب را اجرا کنید. [راهنمای ارتقا و بازیابی](docs/INSTALL.md#7-upgrade-and-rollback).

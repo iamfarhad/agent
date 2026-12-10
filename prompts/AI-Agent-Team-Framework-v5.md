@@ -1,5 +1,7 @@
 # AI Agent Team Framework — V5
 
+Installation branch policy: install or migrate the project-scoped team on the attached, owner-selected default branch (normally `main` or `master`, but follow the actual repository policy). Resolve cached `origin/HEAD` or an unambiguous local default; if it is missing/ambiguous, stale, detached, or differs from the active branch, stop and request the owner to verify/select it. Respect an explicitly approved alternate branch only when project policy allows it. Record the exact target root and branch in the read-only plan, and recheck both before every installation/migration edit. Installation approval never grants creating/switching branches or worktrees, stashing, rebasing, committing, merging or pushing. Preserve all existing changes; do not move prior installation commits across branches. If project policy requires a PR/feature branch, report the constraint and let the owner deliberately select it. Daily feature work is separate and follows the project's existing Git policy.
+
 Read this one-time bootstrap specification, profiles.md, expertise.md, evaluations.md, [architecture and database workflow](../docs/ARCHITECTURE.md), the [workflow catalog](workflows/README.md), the [interface guide](../docs/INTERFACES.md), and the applicable role/skill templates. V5 is the active specification; preserve verified project-specific responsibilities, authority rules and decisions from earlier installations. Do not copy this master into ordinary agent context.
 
 ## Mission and capability

@@ -1,6 +1,6 @@
 # Daily use, qualification, operation and maintenance
 
-Use this after actual project-specific generation. [Install](INSTALL.md) · [Runtime](RUNTIME.md) · [Design](DESIGN.md) · [V5 prompt](../prompts/AI-Agent-Team-Framework-v5.md) · [Workflow catalog](../prompts/workflows/README.md) · [Interfaces](INTERFACES.md).
+Use this after actual project-specific generation. For installation/upgrade use `install.sh` from the target on the reviewed default branch; daily workflows follow the project’s own Git branch policy. [Install](INSTALL.md) · [Runtime](RUNTIME.md) · [Design](DESIGN.md) · [V5 prompt](../prompts/AI-Agent-Team-Framework-v5.md) · [Workflow catalog](../prompts/workflows/README.md) · [Interfaces](INTERFACES.md).
 
 The main Claude Code session orchestrates. Functional leads own domain decisions, not recursive agent spawning. Use the minimum competent roles. Strong reasoning, authorized research, current technology and focused tests are encouraged; do not trade them for arbitrary token reduction. Parent/operator uses the actual `agentctl` contracts, evidence, task transitions, signed scoped approvals, independent review and exact-candidate gates. Keep source/decision IDs and compact evidence in the shared blackboard; do not paste entire histories to all roles. Observe mode is calibration only. For governed use see actual hook/sandbox and trusted authority setup in RUNTIME.md.
 

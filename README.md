@@ -1,4 +1,4 @@
-# AI Agent Team Framework — V5.1.2
+# AI Agent Team Framework — V5.1.3
 
 A project-agnostic framework for building a senior/principal-caliber Claude Code team, now with an executable **local control plane**. It discovers the target stack, business, policies, tools and skill gaps before generating project-specific specialists. Strong reasoning and rich authorized tools remain available: minimize duplicate context, needless calls and avoidable code, not model intelligence.
 
@@ -8,41 +8,33 @@ A project-agnostic framework for building a senior/principal-caliber Claude Code
 
 ## Quick start (macOS, Linux, WSL)
 
-Install [Claude Code](https://code.claude.com/docs/en/setup), Git and Python 3.10+ using trusted sources. Authenticate through authorized account/API; live model calls have costs. Clone outside your target.
+Install Git and Python 3.10+ once. For terminal use install and authenticate [Claude Code](https://code.claude.com/docs/en/setup); the GUI route also works without the standalone CLI. Clone and review the framework outside your project, then run the installer **from your project**:
 
 ```bash
 git clone https://github.com/iamfarhad/agent.git "$HOME/agent-framework"
-cd "$HOME/agent-framework"
-python3 -m venv "$HOME/.venvs/agent-team-v5"
-source "$HOME/.venvs/agent-team-v5/bin/activate"
-python -m pip install './runtime[test]'
-bash scripts/check.sh
-agentctl --version
-
-PROJECT="$HOME/path/to/your/project"  # adjust
-bash scripts/bootstrap.sh --check "$PROJECT"
-bash scripts/bootstrap.sh --profile auto "$PROJECT"
+cd /path/to/your/project
+bash "$HOME/agent-framework/install.sh"
 ```
 
-The launcher starts an interactive read-only planning session. Approve a reviewed local plan first. Create keys/policy and trusted state as an operator per [runtime guide](docs/RUNTIME.md). Verify real agent and skill evaluations; start with observe hooks, then enable governed controls only after compatibility and negative probes. Remote integration, external publication/spend and production changes require separate authorization. The controller never pushes or approves on its own. [Manual/Windows setup](docs/INSTALL.md) is available.
+The installer checks the project and installation branch, detects the profile/workflow, prepares or reuses the release-specific Python environment (no activation), and opens a Claude Code Plan Mode session. Review and approve the local installation plan. If the standalone CLI is absent, it produces the GUI prompt instead. It never switches/creates branches, commits, pushes, overwrites existing team files itself, or self-approves. Project settings, protected operator keys/state, actual MCP and qualification still require the appropriate reviews; see [Install](docs/INSTALL.md).
 
-## Start a new product or run a daily workflow
+**Desktop / Cursor / VS Code:** from the same project run `bash ~/agent-framework/install.sh --gui`. On macOS the ready-to-paste plan instruction is copied; otherwise it is printed. Open the same local project and branch in Claude Code (not the editor's unrelated agent), select Plan mode, authorize framework read access, paste and review. Use `--prompt-only` to print instead of copying. No separate CLI or venv activation required. [GUI guide](docs/INTERFACES.md).
+
+**Git policy:** install on the verified default branch, normally `main`, not an automatically created feature branch. The installer uses cached `origin/HEAD` first, then an unambiguous conventional branch or sole local branch in a local-only repository. Ambiguous/mismatched/detached branches stop before setup. Review your changes, select the intended branch yourself, and retry. A repository that requires a separate branch can explicitly use `--branch current` or `--branch NAME`; daily feature workflows remain unaffected. No automatic Git mutation.
+
+## Upgrade or start a new project
+
+For upgrades, first stop active sessions, reconcile old runtime operations and securely back up trusted state. Pull the reviewed framework and rerun the **same installer from the target**. It prepares the new version without overwriting earlier versioned environments, then plans project migration:
 
 ```bash
-# New project (use an empty directory or intentionally start a new product).
-mkdir -p "$HOME/Projects/my-product"
-git -C "$HOME/Projects/my-product" init
-bash scripts/bootstrap.sh --workflow greenfield --profile auto "$HOME/Projects/my-product"
-
-# Already installed team; no profile or full bootstrap needed.
-bash scripts/bootstrap.sh --workflow feature "$PROJECT"
-bash scripts/bootstrap.sh --workflow evaluate "$PROJECT"
-
-# Start planning in Claude Desktop or the official Cursor/VS Code extension.
-bash scripts/bootstrap.sh --prompt-only --profile auto "$PROJECT"
+git -C "$HOME/agent-framework" pull --ff-only
+# from the target repository on its approved installation branch
+bash "$HOME/agent-framework/install.sh"
 ```
 
-Auto detects a genuinely empty unborn Git worktree conservatively; explicitly use `greenfield` for an intentional new product with existing files. The [workflow catalog](prompts/workflows/README.md) covers greenfield, existing-project installation, approval, features, redesigns, bug fixes, independent review and actual evaluation. Install the team once per target checkout and use its project-local routing across local Claude Code interfaces. See [GUI setup and verification](docs/INTERFACES.md), including worktree and runtime limitations. No GUI integration or live evaluation is claimed by the launcher tests.
+Add `--gui` for Desktop/Cursor. A new empty project can be initialized with `mkdir -p ~/Projects/my-product; cd ~/Projects/my-product; git init -b main`, then run the same installer. An empty unborn Git repository is recognized as greenfield; use `--workflow greenfield` if starting a product with existing notes/scaffolding. Add `--profile full,fintech,enterprise,mobile` for explicit hints if needed; default `auto` is recommended.
+
+After the team is actually installed, request a task in natural language or use `bash ~/agent-framework/scripts/bootstrap.sh --workflow feature "$PWD"` (also `redesign`, `bugfix`, `review`, `evaluate`). The [workflow catalog](prompts/workflows/README.md) explains the entrypoints. Use `install.sh --check` to inspect the proposed target/branch without installing or starting Claude. Source tests and manual/Windows setup remain in [Install](docs/INSTALL.md); local tests do not establish GUI, MCP or live team qualification.
 
 ## What V5 adds
 
@@ -62,6 +54,7 @@ Role and skill discovery stays adaptive. Profiles: `auto`, `core`, `full`, `fint
 
 ## Repository structure
 
+- `install.sh`: simple release-specific runtime setup and project planning entrypoint.
 - `runtime/`: installable Python package, `agentctl` CLI, controller, contracts, provider adapter.
 - `templates/`: [adaptive role and skill catalog](templates/README.md) to adapt after discovery (not global installs).
 - `prompts/`: V5 bootstrap, reusable workflow prompts and companion profiles, expertise and evaluations. Prior releases are historical.
