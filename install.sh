@@ -3,7 +3,7 @@
 # Runtime setup is deterministic; project changes still require Claude plan approval.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
-version=5.1.3
+version=5.2.0
 usage() {
   printf '%s\n' 'Usage: bash install.sh [--gui | --prompt-only | --check] [--profile PROFILE] [--workflow auto|greenfield|existing] [--branch NAME|current] [PROJECT]' \
     'Run from the target project (default: current directory), or supply its path.' \
@@ -43,10 +43,10 @@ fi
 # A new version gets its own venv; do not overwrite a running/previous runtime.
 venv="$HOME/.venvs/agent-team-v5-$version"
 verify_runtime() {
-  [[ -f "$venv/bin/agentctl" && -x "$venv/bin/agentctl" && -x "$venv/bin/python" ]] || return 1
+  [[ -f "$venv/bin/agentctl" && -x "$venv/bin/agentctl" && -x "$venv/bin/python" && -x "$venv/bin/agent-delivery" ]] || return 1
   local actual
   actual=$(cd -- "$root" && "$venv/bin/python" -I -m agentctl --version) || return 1
-  [[ "$actual" == "$version" && $(cd -- "$root" && "$venv/bin/agentctl" --version) == "$version" ]]
+  [[ "$actual" == "$version" && $(cd -- "$root" && "$venv/bin/agentctl" --version) == "$version" && $(cd -- "$root" && "$venv/bin/python" -I -m delivery --version) == "$version" && $(cd -- "$root" && "$venv/bin/agent-delivery" --version) == "$version" ]]
 }
 if [[ -e "$venv" || -L "$venv" ]]; then
   verify_runtime || fail "Existing runtime is incomplete or incompatible: $venv. Preserve/rename it after stopping dependent sessions and rerun. No automatic deletion."

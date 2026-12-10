@@ -26,12 +26,13 @@ if [[ "$*" == '-I -m pip install '* ]]; then
   [[ "${FAIL_PIP:-0}" == 0 ]] || exit 55
   cat > "$(dirname "$0")/agentctl" <<'CTL'
 #!/usr/bin/env bash
-printf '5.1.3\n'
+printf '5.2.0\n'
 CTL
   chmod +x "$(dirname "$0")/agentctl"
-elif [[ "$*" == '-I -m agentctl --version' ]]; then
+  cp "$(dirname "$0")/agentctl" "$(dirname "$0")/agent-delivery"
+elif [[ "$*" == '-I -m agentctl --version' || "$*" == '-I -m delivery --version' ]]; then
   [[ -x "$(dirname "$0")/agentctl" ]] || exit 77
-  printf '5.1.3\n'
+  printf '5.2.0\n'
 else
   exit 88
 fi
@@ -72,7 +73,7 @@ printf 'old runtime\n' > "$HOME/.venvs/agent-team-v5/keep"
 # GUI preparation installs one matching version and includes its absolute executable path.
 run --gui --profile full,fintech > "$tmp/out" 2> "$tmp/log"
 [[ ! -s "$tmp/out" && ! -e "$LAUNCH" ]]
-venv="$HOME/.venvs/agent-team-v5-5.1.3"
+venv="$HOME/.venvs/agent-team-v5-5.2.0"
 grep -Fq "$venv/bin/agentctl" "$CLIP"
 grep -Fq 'approved installation branch is exactly "main"' "$CLIP"
 grep -Fq 'Requested profile hint: full,fintech' "$CLIP"

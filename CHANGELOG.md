@@ -1,5 +1,13 @@
 # Changelog
 
+## V5.2.0 — Practical daily delivery, automatic activity and risk-based orchestration
+
+- Add installable `agent-delivery` CLI with deterministic L0–L4/independent-risk routing, actual dependencies, disjoint writer/resource validation and explicit lightweight/governed policy. No signed per-call ledger for approved ordinary lightweight tasks; keep mandatory signed `agentctl` gates, independent review and separate real qualification. Strict controller schema/behavior unchanged.
+- Install a reusable native Claude Code stage Workflow, compact routing and metadata-only activity hooks in approved project setup. No ad hoc orchestration script per request. Read-only phases return to parent for decisions, high-risk/governed builds use parent dispatch, opt-in low-risk native builds need actual replay safety and isolation. Named-Agent fallback when native Workflow is unavailable.
+- Add PM/Engineering session fallback, local fit notes rather than blanket ADR rewrites, scoped domain reference ownership, slot/state constraints and exact copy before final design.
+- Run focused per-slice tests promptly, join only on actual dependencies, coordinate required integrated suites, resume the responsible worker or fix minor in-scope review findings with affected revalidation. No required auth/payment/security/e2e gate removal or speculative runtime speed claim.
+- Record sparse real lifecycle/dispatch/handback/write/shell/failure metadata and observed per-worker progress without prompt/file/secret contents. Missing observations, live usage and readiness remain unknown until verified. Update installation, migration, templates and offline tests. See [daily delivery](docs/DELIVERY.md).
+
 ## V5.1.3 — Easy installation and explicit branch selection
 
 - Add a root `install.sh` for first setup and upgrades: defaults to the target working directory, prepares/reuses a version-specific Python environment, needs no activation, and starts a reviewed Claude Code Plan Mode session. `--gui` copies/prints a complete instruction with absolute runtime path; if CLI is absent use GUI instead. `--check` is read-only and does not invoke Claude. Older environments and project data are not overwritten by runtime setup.

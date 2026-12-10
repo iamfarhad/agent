@@ -27,3 +27,5 @@ Parent creates the implementation task with exact base, relevant scopes and sour
 - C4 model: https://c4model.com/introduction and https://c4model.com/ (context, container, dynamic and deployment representations).
 - ADR process and ownership: https://docs.aws.amazon.com/prescriptive-guidance/latest/architectural-decision-records/adr-process.html (method is portable; no AWS stack requirement).
 - Official platform/language/database/framework docs, release notes, standards and advisories for the actual installed versions; include real dated evidence, not a generic citation list. The latest released version is not automatically best for the project.
+
+Delivery mode: preserve actual domain authority, approved scope, source evidence, conformance and independent review in every mode. Signed task/decision/receipt and strict controller instructions apply where governed; lightweight ordinary local work uses actual reviewed contracts without fabricating signed records. See the installed delivery reference. No downgrade from mandatory controls or release/qualification gates.

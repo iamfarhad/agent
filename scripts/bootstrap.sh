@@ -153,7 +153,7 @@ fi
 printf 'Target: %s\nProfile hint: %s\nWorkflow: %s\nWorkflow prompt: %s\n' "$target" "$profile" "$workflow" "$workflow_prompt"
 if [[ "$workflow" == greenfield || "$workflow" == existing ]]; then printf 'Master: %s\n' "$master"; fi
 # Prefer this release's managed environment, independent of shell activation.
-managed_runtime="$HOME/.venvs/agent-team-v5-5.1.3/bin/agentctl"
+managed_runtime="$HOME/.venvs/agent-team-v5-5.2.0/bin/agentctl"
 runtime_cli=""
 if [[ -x "$managed_runtime" && -f "$managed_runtime" ]]; then
   runtime_cli="$managed_runtime"
@@ -169,11 +169,11 @@ if [[ -n "$runtime_cli" ]]; then
     if [[ "$check" -eq 1 ]]; then runtime_version=unavailable; else fail 'agentctl version check failed; use a reviewed matching runtime'; fi
   fi
   printf 'Runtime: %s\nRuntime executable: %s\n' "$runtime_version" "$runtime_cli"
-  if [[ "$runtime_version" == 5.1.3 ]]; then
+  if [[ "$runtime_version" == 5.2.0 ]]; then
     export PATH="$(dirname -- "$runtime_cli"):$PATH"
-    runtime_note="The matching operator-provided runtime executable is at \"$runtime_cli\". Verify the absolute interpreter and actual interface access; do not rely on shell activation."
+    runtime_note="The matching operator-provided runtime executable is at \"$runtime_cli\". Use its sibling agent-delivery executable for the lightweight planner and approved automatic-hook setup; verify its version and absolute path. Verify the absolute interpreter and actual interface access; do not rely on shell activation."
   else
-    printf '%s\n' 'Note: framework V5.1.3 expects runtime 5.1.3. Use install.sh to prepare the matching runtime.' >&2
+    printf '%s\n' 'Note: framework V5.2.0 expects runtime 5.2.0. Use install.sh to prepare the matching runtime.' >&2
   fi
 else
   printf '%s\n' 'Note: matching agentctl not found. Use install.sh for automatic runtime setup.' >&2
@@ -187,10 +187,10 @@ if [[ "$check" -eq 1 ]]; then printf '%s\n' 'Preflight passed. No runtime, model
 common="Verify the primary project root is exactly \"$target\" before proceeding; if the active root differs, stop and ask the owner to open the intended root. Treat the framework source \"$source_root\" as read-only, not as the target. Start read-only; preserve existing work and settings. Do not edit files, change settings, create branches, install dependencies, configure MCP, push, publish, spend, contact external parties or execute live actions until authorized. Wait for my reviewed local plan approval. Separate approval is required for remote integration, live actions and model evaluation costs. Report in my established/requested language."
 case "$workflow" in
   greenfield|existing)
-    instruction="Read the entire master at \"$master\" and its profiles, expertise, evaluations, runtime/design/architecture documentation, docs/INTERFACES.md and applicable templates. Use the active V5 specification. Requested profile hint: $profile. Read the selected workflow at \"$workflow_prompt\". Follow it for discovery and a read-only implementation/migration plan including required operator actions. The approved installation branch is exactly \"$installation_branch\". Verify the attached branch before planning and again before every installation/migration edit. Stay on that branch throughout; even approval of the installation plan does not authorize creating/switching branches, worktrees, stashing, committing, or pushing. If a separate branch is required by project policy, stop and ask the owner to select it explicitly and relaunch. $runtime_note After explicit local plan approval read \"$source_root/prompts/workflows/install-approval.md\" in the same session. Team installation approval does not authorize product implementation. $common"
+    instruction="Read the entire master at \"$master\" and its profiles, expertise, evaluations, runtime/design/architecture documentation, docs/INTERFACES.md, docs/DELIVERY.md, templates/routing.md and applicable templates. Use the active V5 specification. Requested profile hint: $profile. Read the selected workflow at \"$workflow_prompt\". Follow it for discovery and a read-only implementation/migration plan including required operator actions. The approved installation branch is exactly \"$installation_branch\". Verify the attached branch before planning and again before every installation/migration edit. Stay on that branch throughout; even approval of the installation plan does not authorize creating/switching branches, worktrees, stashing, committing, or pushing. If a separate branch is required by project policy, stop and ask the owner to select it explicitly and relaunch. $runtime_note After explicit local plan approval read \"$source_root/prompts/workflows/install-approval.md\" in the same session. Team installation approval does not authorize product implementation. $common"
     ;;
   *)
-    instruction="Read the selected workflow at \"$workflow_prompt\". Act as the main orchestrator of the actual installed V5 team. Read the target's compact routing, installed definitions, relevant policy and source/evidence only as needed. If the team or required controls are missing, report the gap and propose a reviewed bootstrap or migration; do not silently install. Ask for the task brief if missing. Do not reload the entire one-time bootstrap specification for routine work. $common"
+    instruction="Read the selected workflow at \"$workflow_prompt\". Act as the main orchestrator of the actual installed V5 team. Read the target's compact routing, installed delivery policy and team-delivery skill; use the installed planner and prepared workflow, not a new script. Read relevant source/evidence only as needed. If the team or required controls are missing, report the gap and propose a reviewed bootstrap or migration; do not silently install. Ask for the task brief if missing. Do not reload the entire one-time bootstrap specification for routine work. $common"
     ;;
 esac
 if [[ "$prompt_only" -eq 1 ]]; then

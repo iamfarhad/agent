@@ -1,6 +1,6 @@
 # V5 runtime: local control plane
 
-The Python package `agent-team-control` supplies `agentctl`. It is deliberately a small, local, provider-neutral policy/evidence controller plus a Claude Code adapter, not an always-running agent service. It does not choose or downgrade the model, infer semantic correctness from a diff, certify an LLM as a human expert, automatically integrate a Git branch, or replace a real permission sandbox. The parent and a trusted operator drive its commands. The source tests use isolated synthetic fixtures; real model/connector evaluation is required in each project.
+The Python package `agent-team-control` supplies `agentctl` and, since 5.2, `agent-delivery`. See [daily delivery](DELIVERY.md) first for owner-approved lightweight work. This page describes the strict signed controller and its own observe/governed modes; `agent-delivery` metadata hooks do not create or substitute for these records. Do not downgrade any required gate. Qualification and release evidence remain separate from ordinary development. It is deliberately a small, local, provider-neutral policy/evidence controller plus a Claude Code adapter, not an always-running agent service. It does not choose or downgrade the model, infer semantic correctness from a diff, certify an LLM as a human expert, automatically integrate a Git branch, or replace a real permission sandbox. The parent and a trusted operator drive its commands. The source tests use isolated synthetic fixtures; real model/connector evaluation is required in each project.
 
 ## Install and test
 

@@ -4,6 +4,8 @@
 
 ## Ownership and routing
 
+Use [daily delivery](DELIVERY.md) size/impact routing. L1 with verified existing architecture needs only a short parent fit note, not a separate Architect call or ADR rewrite. A real L2+ feature or uncertain/material fit routes Architect. The task-bound signed protocol below is mandatory for governed effects. Owner-approved lightweight work still requires actual approved domain contracts and independent candidate conformance; it does not fabricate signed decisions.
+
 The Senior Software Architect owns business-driven System Design; the DBA Lead owns data design; Software Engineer Lead owns code-level design, engineering quality and implementation. They collaborate through the parent, not recursive workers. Product owns requirements and approved outcomes; Design owns visual/UX; Business/Security/Platform and actual owner control their own material decisions. Architecture isn't permission to alter those domains.
 
 | Work | Required routing |
@@ -45,6 +47,6 @@ The controller gates declared effects and registered file scope. It cannot infer
 
 ## Upgrade from V5.0.1
 
-Review/pin new source; reinstall the matching runtime (5.1.3), run source checks and bootstrap a controlled migration. Existing project definitions, canonical ADRs and data contracts stay intact. Old policies and unaffected task shapes remain readable, but new technical effects require exact decision refs. New policies must register real roots and grants; policy digest/version changes require trusted state migration (backup, new reviewed state/reissued verified evidence as applicable), new manifest and relevant qualification. Do not edit SQLite, loosen controls or silently reuse old qualification. No new profile argument is required; auto/core/full/fintech/enterprise/mobile and others choose relevant capabilities from actual discovery. New agents are templates until real tests pass in target.
+Review/pin new source; reinstall the matching runtime (5.2.0), run source checks and bootstrap a controlled migration. Existing project definitions, canonical ADRs and data contracts stay intact. Old policies and unaffected task shapes remain readable, but new technical effects require exact decision refs. New policies must register real roots and grants; policy digest/version changes require trusted state migration (backup, new reviewed state/reissued verified evidence as applicable), new manifest and relevant qualification. Do not edit SQLite, loosen controls or silently reuse old qualification. No new profile argument is required; auto/core/full/fintech/enterprise/mobile and others choose relevant capabilities from actual discovery. New agents are templates until real tests pass in target.
 
 For V5.1.1, completed prerequisites and blocking handoffs must still have valid review, source and technical authority when consumed. Revoking a DBA or Architect decision blocks dependent mutation even if the historical task was completed. A stopped task with unresolved effects keeps conflicting resource/write scopes reserved. See the [regression review](REVIEW-5.1.1.md).

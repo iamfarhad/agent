@@ -29,7 +29,11 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Install source-test dependencies
         run: python -m pip install './runtime[test]'
-      - name: Run offline controller, launcher and contract checks
-        run: bash scripts/check.sh
+      - name: Run offline controller, delivery, native script, launcher and contract checks
+        run: |
+          node --version
+          bash scripts/check.sh
       - name: Verify installed CLI
-        run: python -I -m agentctl --version
+        run: |
+          python -I -m agentctl --version
+          python -I -m delivery --version

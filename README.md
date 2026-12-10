@@ -1,10 +1,14 @@
-# AI Agent Team Framework — V5.1.3
+# AI Agent Team Framework — V5.2.0
 
 A project-agnostic framework for building a senior/principal-caliber Claude Code team, now with an executable **local control plane**. It discovers the target stack, business, policies, tools and skill gaps before generating project-specific specialists. Strong reasoning and rich authorized tools remain available: minimize duplicate context, needless calls and avoidable code, not model intelligence.
 
-[فارسی](README.fa.md) · [Install](docs/INSTALL.md) · [Runtime](docs/RUNTIME.md) · [Design/Figma](docs/DESIGN.md) · [System Design/DBA](docs/ARCHITECTURE.md) · [Usage](docs/USAGE.md) · [Desktop/Cursor/VS Code](docs/INTERFACES.md) · [Workflows](prompts/workflows/README.md) · [V5 specification](prompts/AI-Agent-Team-Framework-v5.md) · [5.1.1 review](docs/REVIEW-5.1.1.md)
+[فارسی](README.fa.md) · [Install](docs/INSTALL.md) · [Daily delivery](docs/DELIVERY.md) · [Runtime](docs/RUNTIME.md) · [Design/Figma](docs/DESIGN.md) · [System Design/DBA](docs/ARCHITECTURE.md) · [Usage](docs/USAGE.md) · [Desktop/Cursor/VS Code](docs/INTERFACES.md) · [Workflows](prompts/workflows/README.md) · [V5 specification](prompts/AI-Agent-Team-Framework-v5.md) · [5.1.1 review](docs/REVIEW-5.1.1.md)
 
 > The repository ships tested controller code, typed contracts, templates and a bootstrap launcher. It does not ship a prequalified live team, universal sandbox, or a zero-configuration autonomous executor. Actual Claude Code, MCP, permission, specialist and cost evaluations must run in each target before readiness is declared. Observe mode records, not enforces. Governed hooks require Claude Code 2.1.332+ with verified runtime support and trusted external state. Strong isolation is required for adversarial workloads.
+
+## Practical orchestration (5.2)
+
+One reusable native stage workflow, deterministic local planner, automatic metadata-only hooks and risk/size routing replace ad hoc per-feature scripts and mandatory per-call ledgers for explicitly approved lightweight work. Strict `agentctl` governance remains required wherever actual policy requires it; evaluation is separate. Follow real dependencies, run focused slice tests and integrated required gates, and independently review exact candidates. Use the [delivery guide](docs/DELIVERY.md) for mode selection, installation and the step-up example. No claimed live token/time savings.
 
 ## Quick start (macOS, Linux, WSL)
 

@@ -2,7 +2,7 @@
 
 Use this after actual project-specific generation. For installation/upgrade use `install.sh` from the target on the reviewed default branch; daily workflows follow the project’s own Git branch policy. [Install](INSTALL.md) · [Runtime](RUNTIME.md) · [Design](DESIGN.md) · [V5 prompt](../prompts/AI-Agent-Team-Framework-v5.md) · [Workflow catalog](../prompts/workflows/README.md) · [Interfaces](INTERFACES.md).
 
-The main Claude Code session orchestrates. Functional leads own domain decisions, not recursive agent spawning. Use the minimum competent roles. Strong reasoning, authorized research, current technology and focused tests are encouraged; do not trade them for arbitrary token reduction. Parent/operator uses the actual `agentctl` contracts, evidence, task transitions, signed scoped approvals, independent review and exact-candidate gates. Keep source/decision IDs and compact evidence in the shared blackboard; do not paste entire histories to all roles. Observe mode is calibration only. For governed use see actual hook/sandbox and trusted authority setup in RUNTIME.md.
+The main Claude Code session orchestrates. Use the [delivery planner and staged Workflow](DELIVERY.md) and compact project route. Classify work size and risk independently; use the actual installed roles, narrow scopes, real dependency edges and prepared script (or named Agent fallback). Do not rewrite the orchestration script per request. In approved lightweight mode ordinary calls need no manual signed ledger; the hooks record sparse observations. For governed work keep actual `agentctl` signed gates and protected authority; qualification is separately authorized. No mode is a security sandbox. Use strong appropriate reasoning, focused real tests and independent review. Do not forward whole histories or weaken required checks for speed.
 
 ## Workflow entrypoints
 
@@ -13,15 +13,14 @@ Once the local team is installed, use `bash scripts/bootstrap.sh --workflow feat
 **Architecture and database:**
 
 ```text
-For this new feature or redesign, invoke senior-software-architect first.
+For L2+ or material/uncertain architecture changes, invoke senior-software-architect. For verified L1 fit, cite the existing contract without calling Architect.
 Read the actual PRD, existing ADRs and business/workload constraints; ask me
 only consequential unresolved questions. Produce a concise fit note if the
 existing design is sufficient, otherwise System Design/ADRs with alternatives,
 capacity, failure modes, acceptance and rollout. Invoke dba-lead if persistence,
 schema, indexes, transaction or query performance are affected. Require a
 reviewed data design, real version-specific evidence and safe migration plan.
-Hand both approved decisions to software-engineer-lead via parent. Use actual
-technical_decision_refs and domain approvals; no autonomous architectural/data
+Hand affected approved decisions to software-engineer-lead via parent. Use actual technical_decision_refs and signed domain approvals where governed; no autonomous architectural/data
 redesign, unapproved live SQL, or needless complexity.
 ```
 

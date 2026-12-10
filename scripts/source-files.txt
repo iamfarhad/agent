@@ -1,4 +1,5 @@
 docs/ARCHITECTURE.md
+docs/DELIVERY.md
 docs/DESIGN.md
 docs/INSTALL.md
 docs/INTERFACES.md
@@ -24,6 +25,7 @@ runtime/adapters.py
 runtime/agentctl.py
 runtime/contracts.py
 runtime/controller.py
+runtime/delivery.py
 runtime/pyproject.toml
 templates/README.md
 templates/agents/backend-lead.md
@@ -43,6 +45,7 @@ templates/agents/senior-software-architect.md
 templates/agents/seo-lead.md
 templates/agents/social-media-lead.md
 templates/agents/software-engineer-lead.md
+templates/routing.md
 templates/skills/brand-illustration/SKILL.md
 templates/skills/business-model/SKILL.md
 templates/skills/content-localization/SKILL.md
@@ -62,3 +65,4 @@ templates/skills/system-architecture/SKILL.md
 templates/skills/system-architecture/references/discovery-handoff.md
 templates/skills/team-delivery/SKILL.md
 templates/skills/technical-seo/SKILL.md
+templates/workflows/team-delivery.js

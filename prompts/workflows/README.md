@@ -1,6 +1,6 @@
 # Reusable Claude Code workflows
 
-These are entry prompts for the main orchestrator, not extra agents, permissions, or a replacement for the V5 governance and evaluation standard. Load only the workflow needed; keep the installed project's compact routing and authoritative records in context. The framework checkout is read-only.
+These are entry prompts for the main orchestrator. V5.2 also installs a reusable native stage script and the `agent-delivery` planner; use [daily delivery](../../docs/DELIVERY.md) instead of authoring a script per request. Ordinary lightweight work uses automatic observations, not mandatory signed per-call records. Required governed controls and independent qualification are unchanged. Load only the workflow needed; keep the installed project's compact routing and authoritative records in context. The framework checkout is read-only.
 
 | Workflow | Purpose |
 | --- | --- |
