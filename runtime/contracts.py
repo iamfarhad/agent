@@ -1,7 +1,15 @@
-"""Portable, versioned JSON Schema contracts. No provider dependency."""
-from jsonschema import Draft202012Validator, FormatChecker, validators
+"""Portable, versioned JSON Schema contracts. Standard library only.
 
-VERSION = "5.2.0"
+The schemas are plain JSON Schema (draft 2020-12) documents and stay usable with
+any conforming validator. The runtime checks them with the small validator below
+because every hook call validates: importing a general-purpose library costs more
+than the rest of a hook together. `tests/test_runtime.py` proves both agree.
+"""
+import datetime as dt
+import json
+import re
+
+VERSION = "5.2.1"
 MAX_INTEGER = 2**53 - 1  # Portable exact JSON integer, also safely within SQLite's range.
 ID = {"type": "string", "pattern": r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}(?![\s\S])"}
 TEXT = {"type": "string", "minLength": 1, "maxLength": 20000}
@@ -107,15 +115,120 @@ ENVELOPE = obj(project_id=ID, kind=enum(*SCHEMAS), body={"type": "object"}, sign
                signature={"type": "string", "pattern": r"^[a-f0-9]{128}(?![\s\S])"})
 
 
-_ExactValidator = validators.extend(
-    Draft202012Validator,
-    type_checker=Draft202012Validator.TYPE_CHECKER.redefine("integer", lambda _, value: type(value) is int),
-)
+class ValidationError(ValueError):
+    """A value does not match its contract. Names the location and rule, never the value."""
+
+
+# RFC 3339 date-time with a mandatory offset, enforced on every installation.
+# Ranges are in the pattern: `fromisoformat` accepts hour 24 from Python 3.14 only.
+_RFC3339 = re.compile(r"^(\d{4}-\d{2}-\d{2})T((?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d)(?:\.(\d{1,9}))?"
+                      r"(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)(?![\s\S])")
+
+
+def parse_rfc3339(value):
+    """Return an aware UTC datetime; raise ValueError for anything else.
+
+    One parser for validation and gates, with the same result on every supported
+    Python version (3.10 `fromisoformat` rejects "Z" and short fractions).
+    """
+    match = _RFC3339.match(value) if isinstance(value, str) else None
+    if match is None:
+        raise ValueError("Not an RFC 3339 date-time with offset")
+    date, time, fraction, offset = match.groups()
+    try:
+        result = dt.datetime.fromisoformat(date + "T" + time + "." + (fraction or "0")[:6].ljust(6, "0")
+                                           + ("+00:00" if offset == "Z" else offset))
+        return result.astimezone(dt.timezone.utc)
+    except OverflowError as exc:
+        raise ValueError("Date-time out of range") from exc
+
+
+# Exact JSON types: a bool is not an integer and 1.0 is not 1.
+_TYPES = {"string": lambda v: type(v) is str, "integer": lambda v: type(v) is int, "boolean": lambda v: type(v) is bool,
+          "array": lambda v: type(v) is list, "object": lambda v: type(v) is dict, "null": lambda v: v is None}
+_KEYWORDS = frozenset(("type", "enum", "const", "pattern", "minLength", "maxLength", "minimum", "maximum", "format",
+                       "items", "minItems", "uniqueItems", "properties", "required", "additionalProperties", "anyOf"))
+
+
+def _audit(schema):
+    """Refuse at import any schema rule the validator below would not enforce."""
+    def supported(condition):
+        if not condition:
+            raise TypeError("Unsupported contract schema rule")
+    supported(set(schema) <= _KEYWORDS and schema.get("type", "string") in _TYPES and schema.get("format", "date-time") == "date-time")
+    supported(all(type(member) is str for member in schema.get("enum", ())) and type(schema.get("const", 0)) is int)
+    # Value rules apply to one JSON type only; require that type so none is skipped.
+    for rules, kind in ((("pattern", "minLength", "maxLength", "format"), "string"), (("minimum", "maximum", "const"), "integer"),
+                        (("items", "minItems", "uniqueItems"), "array"), (("properties", "required", "additionalProperties"), "object")):
+        supported(schema.get("type") == kind or not any(rule in schema for rule in rules))
+    # Closed objects and typed members only: the checks below assume both.
+    supported("properties" not in schema or schema.get("additionalProperties") is False)
+    supported(set(schema.get("required", ())) <= set(schema.get("properties", {})) and ("items" in schema or "uniqueItems" not in schema))
+    for child in (*schema.get("properties", {}).values(), *schema.get("anyOf", ()), *([schema["items"]] if "items" in schema else ())):
+        _audit(child)
+
+
+def _fail(path, rule):
+    raise ValidationError("Contract violation at " + (path or "/") + ": " + rule)
+
+
+def _check(schema, value, path):
+    if "anyOf" in schema:
+        for option in schema["anyOf"]:
+            try:
+                _check(option, value, path)
+                break
+            except ValidationError:
+                continue
+        else:
+            _fail(path, "anyOf")
+    kind = schema.get("type")
+    if kind is not None and not _TYPES[kind](value):
+        _fail(path, "type " + kind)
+    if "enum" in schema and not (type(value) is str and value in schema["enum"]):
+        _fail(path, "enum")
+    if kind == "string":
+        if not schema.get("minLength", 0) <= len(value) <= schema.get("maxLength", len(value)):
+            _fail(path, "length")
+        if "pattern" in schema and re.search(schema["pattern"], value) is None:
+            _fail(path, "pattern")
+        if "format" in schema:
+            try:
+                parse_rfc3339(value)
+            except ValueError:
+                _fail(path, "format date-time")
+    elif kind == "integer":
+        if "const" in schema and value != schema["const"]:
+            _fail(path, "const")
+        if not schema.get("minimum", value) <= value <= schema.get("maximum", value):
+            _fail(path, "range")
+    elif kind == "array":
+        if len(value) < schema.get("minItems", 0):
+            _fail(path, "minItems")
+        if "items" in schema:
+            for index, item in enumerate(value):
+                _check(schema["items"], item, path + "/" + str(index))
+        # After the item checks every member has an exact JSON type, so the
+        # canonical text of two members is equal exactly when the members are.
+        if schema.get("uniqueItems") and len({json.dumps(item, sort_keys=True) for item in value}) != len(value):
+            _fail(path, "uniqueItems")
+    elif kind == "object" and "properties" in schema:
+        properties = schema["properties"]
+        for name in schema.get("required", ()):
+            if name not in value:
+                _fail(path + "/" + name, "required")
+        for name, item in value.items():
+            if name not in properties:
+                _fail(path, "additionalProperties")
+            _check(properties[name], item, path + "/" + name)
+
+
+for _schema in (*SCHEMAS.values(), ENVELOPE):
+    _audit(_schema)
 
 
 def validate(kind, value):
-    schema = ENVELOPE if kind == "envelope" else SCHEMAS[kind]
-    _ExactValidator(schema, format_checker=FormatChecker()).validate(value)
+    _check(ENVELOPE if kind == "envelope" else SCHEMAS[kind], value, "")
     return value
 
 

@@ -66,9 +66,12 @@ if (build) {
       a.native_permissions_verified !== true || a.reconciled !== true ||
       stage.tasks.length > 2) return fail('Build requires parent dispatch or explicit approved, replay-safe local scope and verified permissions.')
   const allowedWriters = new Set(['software-engineer-lead', 'backend-lead', 'frontend-lead', 'mobile-lead'])
+  // Compare folded names: a case-insensitive filesystem opens ".CLAUDE" as ".claude".
+  // Upper then lower also folds letters such as "ſ" and "ß", like the planner's casefold.
+  const fold = x => x.normalize('NFC').toUpperCase().toLowerCase().normalize('NFC')
   const validPath = p => typeof p === 'string' && p.length > 0 && p.length <= 512 &&
-    !/[\\\x00\n\r*?\[\]]/.test(p) && p.split('/').every(x => x && x !== '.' && x !== '..' &&
-      !['.git', '.claude', '.agent-framework', '.mcp.json', 'CLAUDE.md', 'AGENTS.md', '.env'].includes(x) &&
+    !/[\\\x00\n\r*?\[\]]/.test(p) && p.split('/').map(fold).every(x => x && x !== '.' && x !== '..' &&
+      !['.git', '.claude', '.agent-framework', '.mcp.json', 'claude.md', 'agents.md', '.env'].includes(x) &&
       !x.startsWith('.env.') && !x.endsWith('.pem') && !x.endsWith('.key'))
   if (!stage.tasks.every(t => allowedWriters.has(t.role) && t.scope && t.scope.role === t.role &&
       Array.isArray(t.scope.paths) && t.scope.paths.length && t.scope.paths.every(validPath) &&
@@ -76,7 +79,8 @@ if (build) {
   if (stage.tasks.length === 2) {
     if (a.disjoint_resources_verified !== true) return fail('Verify actual isolated test/write resources before parallel build.')
     const [x, y] = stage.tasks.map(t => t.scope)
-    if (x.role === y.role || x.paths.some(p => y.paths.some(q => p === q || p.startsWith(q + '/') || q.startsWith(p + '/'))) ||
+    const [xp, yp] = [x.paths.map(fold), y.paths.map(fold)]
+    if (x.role === y.role || xp.some(p => yp.some(q => p === q || p.startsWith(q + '/') || q.startsWith(p + '/'))) ||
         x.resources.some(r => y.resources.includes(r))) return fail('Write scopes or resources overlap.')
   }
 } else if (stage.executor !== 'read-only' || a.native_permissions_verified !== true) {

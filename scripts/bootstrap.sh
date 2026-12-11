@@ -59,6 +59,9 @@ while IFS= read -r path || [[ -n "$path" ]]; do
   [[ -f "$source_root/$path" && -s "$source_root/$path" && ! -L "$source_root/$path" ]] || fail "Missing or invalid framework file: $path"
 done < "$inventory"
 grep -Fxq '<!-- END OF BOOTSTRAP SPECIFICATION -->' "$master" || fail 'Master prompt appears incomplete'
+# One version source: the runtime package metadata.
+framework_version=$(sed -n 's/^version = "\([0-9][0-9A-Za-z.]*\)"$/\1/p' "$source_root/runtime/pyproject.toml" | head -n 1)
+[[ -n "$framework_version" ]] || fail 'Cannot read the framework version from runtime/pyproject.toml'
 # Resolve the selected worktree independently of ambient Git repository/index overrides.
 git_target() (
   for variable in ${!GIT_@}; do unset "$variable"; done
@@ -150,10 +153,10 @@ if [[ "$prompt_only" -eq 0 && "$check" -eq 0 ]]; then
 elif [[ "$prompt_only" -eq 1 ]]; then
   printf '%s\n' 'GUI prompt only: Claude version, permissions and tools must be verified in the actual GUI session.'
 fi
-printf 'Target: %s\nProfile hint: %s\nWorkflow: %s\nWorkflow prompt: %s\n' "$target" "$profile" "$workflow" "$workflow_prompt"
+printf 'Framework: %s\nTarget: %s\nProfile hint: %s\nWorkflow: %s\nWorkflow prompt: %s\n' "$framework_version" "$target" "$profile" "$workflow" "$workflow_prompt"
 if [[ "$workflow" == greenfield || "$workflow" == existing ]]; then printf 'Master: %s\n' "$master"; fi
 # Prefer this release's managed environment, independent of shell activation.
-managed_runtime="$HOME/.venvs/agent-team-v5-5.2.0/bin/agentctl"
+managed_runtime="$HOME/.venvs/agent-team-v5-$framework_version/bin/agentctl"
 runtime_cli=""
 if [[ -x "$managed_runtime" && -f "$managed_runtime" ]]; then
   runtime_cli="$managed_runtime"
@@ -169,11 +172,12 @@ if [[ -n "$runtime_cli" ]]; then
     if [[ "$check" -eq 1 ]]; then runtime_version=unavailable; else fail 'agentctl version check failed; use a reviewed matching runtime'; fi
   fi
   printf 'Runtime: %s\nRuntime executable: %s\n' "$runtime_version" "$runtime_cli"
-  if [[ "$runtime_version" == 5.2.0 ]]; then
-    export PATH="$(dirname -- "$runtime_cli"):$PATH"
+  if [[ "$runtime_version" == "$framework_version" ]]; then
+    runtime_bin=$(dirname -- "$runtime_cli")
+    export PATH="$runtime_bin:$PATH"
     runtime_note="The matching operator-provided runtime executable is at \"$runtime_cli\". Use its sibling agent-delivery executable for the lightweight planner and approved automatic-hook setup; verify its version and absolute path. Verify the absolute interpreter and actual interface access; do not rely on shell activation."
   else
-    printf '%s\n' 'Note: framework V5.2.0 expects runtime 5.2.0. Use install.sh to prepare the matching runtime.' >&2
+    printf 'Note: framework V%s expects runtime %s. Use install.sh to prepare the matching runtime.\n' "$framework_version" "$framework_version" >&2
   fi
 else
   printf '%s\n' 'Note: matching agentctl not found. Use install.sh for automatic runtime setup.' >&2

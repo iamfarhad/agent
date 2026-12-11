@@ -1,4 +1,8 @@
-"""Deterministic local controller. Trust state and keys must be outside worker control."""
+"""Deterministic local controller. Trust state and keys must be outside worker control.
+
+Every tool call starts one hook process, so modules a call may not need
+(subprocess for Git, the signature library) are imported where they are used.
+"""
 import contextlib
 import datetime as dt
 import fnmatch
@@ -9,12 +13,9 @@ import os
 from pathlib import Path
 import re
 import sqlite3
-import shutil
-import subprocess
-import uuid
+import unicodedata
 
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from contracts import VERSION, DESIGN_STAGES, TECHNICAL_DOMAINS, MAX_INTEGER, validate
+from contracts import VERSION, DESIGN_STAGES, TECHNICAL_DOMAINS, MAX_INTEGER, parse_rfc3339, validate
 
 
 class GateError(Exception):
@@ -75,10 +76,8 @@ def timestamp():
 
 def parse_time(value):
     try:
-        result = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
-        require(result.tzinfo is not None, "Timestamp requires timezone")
-        return result.astimezone(dt.timezone.utc)
-    except (ValueError, OverflowError) as exc:
+        return parse_rfc3339(value)
+    except ValueError as exc:
         raise GateError("Invalid timestamp") from exc
 
 
@@ -89,7 +88,7 @@ def private_write(path, data):
         f.write(data)
 
 
-def relative_path(root, value, cwd=None):
+def relative_path(root, value, cwd=None, *, spelling=True):
     root = Path(root).resolve()
     require(isinstance(value, (str, Path)) and str(value) and "\0" not in str(value), "Invalid path")
     p = Path(value)
@@ -100,7 +99,35 @@ def relative_path(root, value, cwd=None):
     require(resolved.is_relative_to(root), "Path outside project")
     # Reject symlink aliases for explicit file-tool operations.
     require(p.absolute() == resolved, "Symlink or non-canonical path denied")
-    return resolved.relative_to(root).as_posix()
+    relative = resolved.relative_to(root)
+    if not spelling:
+        return relative.as_posix()
+    # A case-insensitive or normalizing filesystem (default macOS, Windows, some
+    # Linux mounts) opens ".ENV" as ".env". Every scope rule compares spellings,
+    # so an existing entry is accepted only under the name the directory lists.
+    current = root
+    for name in relative.parts:
+        try:
+            entries = set(os.listdir(current))
+        except (FileNotFoundError, NotADirectoryError):
+            break
+        except OSError as exc:
+            raise GateError("Cannot verify canonical path spelling") from exc
+        if name not in entries:
+            if not os.path.lexists(current / name):
+                break
+            # A filesystem that stores another Unicode normalization form (HFS+)
+            # lists the same name differently; any other difference is an alias.
+            wanted = unicodedata.normalize("NFC", name)
+            require(any(unicodedata.normalize("NFC", e) == wanted for e in entries),
+                    "Case or normalization alias of an existing path denied")
+        current = current / name
+    return relative.as_posix()
+
+
+def fold(value):
+    """Comparison key for deny-lists: equal for every spelling one file can have."""
+    return unicodedata.normalize("NFC", unicodedata.normalize("NFC", value).casefold())
 
 
 def within(path, roots):
@@ -111,6 +138,7 @@ def git(root, *args):
     # Ignore ambient repo/index overrides and disable optional index writes.
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env["GIT_OPTIONAL_LOCKS"] = "0"
+    import subprocess
     p = subprocess.run(["git", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "-C", str(root), *args], capture_output=True, timeout=30, check=False, env=env)
     require(p.returncode == 0, "Git command failed: " + args[0])
     return p.stdout
@@ -154,13 +182,15 @@ def candidate(root, paths=None, clean=False):
     for name in sorted(set(paths)):
         path = root / name
         require(not Path(name).is_absolute() and ".." not in Path(name).parts and Path(name).as_posix() == name and name != ".", "Unsafe inventory path")
-        relative_path(root, path.parent)
+        # The inventory name is part of the fingerprint, so a spelling check adds
+        # nothing here; Git may also list a name in another case than the directory.
+        relative_path(root, path.parent, spelling=False)
         if path.is_symlink():
             value = ["symlink", os.readlink(path)]
         elif not path.exists():
             value = ["missing"]
         else:
-            relative_path(root, path)
+            relative_path(root, path, spelling=False)
             require(path.is_file(), "Directory/submodule requires an explicit reviewed snapshot adapter")
             value = [file_digest(path), path.stat().st_mode & 0o777]
         entries.append([name, value])
@@ -224,6 +254,7 @@ class Controller:
         CREATE INDEX calls_task ON calls(task,mutation);
         CREATE INDEX calls_started ON calls(started);
         CREATE UNIQUE INDEX bindings_task ON bindings(task);
+        CREATE UNIQUE INDEX records_id ON records(id);
         CREATE INDEX records_task ON records(kind,json_extract(body,'$.task_id'));
         CREATE INDEX records_target ON records(kind,json_extract(body,'$.target_kind'),json_extract(body,'$.target_id'));
         CREATE INDEX records_manifest ON records(kind,json_extract(body,'$.manifest_id'));
@@ -272,6 +303,7 @@ class Controller:
         except BaseException:
             # Never remove pre-existing state: mkdir above must have succeeded.
             # A failed first initialization must not masquerade as usable state.
+            import shutil
             shutil.rmtree(state)
             raise
 
@@ -301,6 +333,7 @@ class Controller:
         key = self.keys.get(envelope["signer"])
         require(key is not None, "Untrusted signer")
         require("*" in key["grants"] or self.scope(kind, body) in key["grants"], "Signer lacks authority")
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
         try:
             Ed25519PublicKey.from_public_bytes(bytes.fromhex(key["public_key"])).verify(
                 bytes.fromhex(envelope["signature"]), canonical(signing_payload(envelope["project_id"], kind, body, envelope["signer"])))
@@ -950,16 +983,21 @@ class Controller:
 
     def check_path(self, role, value, cwd, write=False, task=None):
         path = relative_path(self.root, value, cwd)
-        ancestors = [p.as_posix() for p in (Path(path), *Path(path).parents)]
-        require(not within(path, [".git", ".agent-framework"]) and not any(fnmatch.fnmatch(a, pat) or fnmatch.fnmatch(Path(a).name, pat) or (pat.endswith("/**") and a == pat[:-3]) for pat in self.policy["secret_patterns"] for a in ancestors), "Sensitive path denied")
+        # Deny-lists compare folded spellings: a path that does not exist yet has
+        # no listed name to verify, and ".Env.local" must not pass ".env.*".
+        # Allow-lists stay exact, so an unusual spelling fails closed.
+        folded = fold(path)
+        ancestors = [p.as_posix() for p in (Path(folded), *Path(folded).parents)]
+        patterns = [fold(pat) for pat in self.policy["secret_patterns"]]
+        require(not within(folded, [".git", ".agent-framework"]) and not any(fnmatch.fnmatchcase(a, pat) or fnmatch.fnmatchcase(Path(a).name, pat) or (pat.endswith("/**") and a == pat[:-3]) for pat in patterns for a in ancestors), "Sensitive path denied")
         require(within(path, role["write_roots"] if write else role["read_roots"]), "Path outside role scope")
         actual = self.root / path
         if actual.exists() and not actual.is_dir():
             require(actual.is_file() and actual.stat().st_nlink == 1, "Special or hard-linked file denied")
         if write:
-            require(not within(path, [*PROTECTED, *self.policy["protected_roots"]]) and Path(path).name not in ("CLAUDE.md", "AGENTS.md"), "Protected control path")
+            require(not within(folded, [fold(p) for p in (*PROTECTED, *self.policy["protected_roots"])]) and Path(folded).name not in ("claude.md", "agents.md"), "Protected control path")
             require(within(path, task["write_roots"]), "Path outside approved task scope")
-            if within(path, self.controlled_roots()):
+            if within(folded, [fold(p) for p in self.controlled_roots()]):
                 require(task["design_ref"] and task["ui_intent"] != "none", "Missing approved UI contract")
                 design = self.get("design", task["design_ref"])
                 self.design_gate(design)
@@ -1061,7 +1099,7 @@ class Controller:
                         # A failed external call can still have taken effect. Stop subsequent writes.
                         self.db.execute("UPDATE tasks SET state='BLOCKED',uncertain=1 WHERE id=? AND state='EXECUTING'", (task,))
                 self.db.execute("DELETE FROM calls WHERE id=?", (call_hash,))
-        body = {"version": 1, "id": uuid.uuid4().hex, "event": label(event), "actor": label(actor),
+        body = {"version": 1, "id": os.urandom(16).hex(), "event": label(event), "actor": label(actor),
                 "task_id": label(task) if task else None, "tool": label(tool) if tool else None,
                 "session_hash": digest(session) if session else None, "call_hash": call_hash, "duration_ms": elapsed,
                 "at": timestamp(), "outcome": label(outcome),

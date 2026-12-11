@@ -7,10 +7,9 @@ import sys
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from jsonschema.exceptions import ValidationError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'runtime'))
-from contracts import VERSION, WEIGHTS, DESIGN_STAGES, validate
+from contracts import VERSION, WEIGHTS, DESIGN_STAGES, ValidationError, validate
 from controller import Controller, GateError, candidate, digest, file_digest, head, now, sign_record, load_json, recommend_capability
 from agentctl import make_hooks, run_hook, export_pack, import_pack
 from adapters import otlp_logs, ClaudeCLIAdapter
@@ -862,3 +861,266 @@ def test_source_inventory_covers_bootstrap_dependencies():
     assert len(expected)==len(set(expected))
     assert set(expected)==actual
     assert all((root/p).stat().st_size>0 for p in expected)
+
+
+def case_insensitive(directory):
+    probe = directory / 'CaseProbe'
+    probe.write_text('probe')
+    try:
+        return (directory / 'caseprobe').exists()
+    finally:
+        probe.unlink()
+
+
+def test_spelling_alias_cannot_bypass_secret_protected_or_design_rules(world):
+    w = world; c = w.c; root = w.root
+    engineer = c.roles['engineer']; parent = c.roles['orchestrator']
+    whole = dict(id='x', write_roots=['.'], design_ref=None, ui_intent='none')
+    # A path that does not exist yet has no listed name: deny-lists compare folded spellings.
+    for value in ['.ENV', '.Env', 'KEY.PEM', 'nested/.ENV', '.Agent-Framework/state']:
+        with pytest.raises(GateError, match='Sensitive'): c.check_path(engineer, value, root)
+    # ".git" exists: its alias is caught by the listed-name check where the filesystem folds case.
+    with pytest.raises(GateError, match='Sensitive|alias'): c.check_path(engineer, '.GIT/config', root)
+    for value in ['.CLAUDE/agents/new.md', '.Mcp.json', 'claude.md', 'docs/AGENTS.MD', '.Claude']:
+        with pytest.raises(GateError, match='Protected|alias'): c.check_path(parent, value, root, write=True, task=whole)
+    with pytest.raises(GateError, match='UI contract|alias'): c.check_path(parent, 'UI/new.tsx', root, write=True, task=whole)
+    assert c.check_path(engineer, 'src/code.py', root) == 'src/code.py'
+    assert c.check_path(parent, 'src/New.py', root, write=True, task=whole) == 'src/New.py'
+    (root / '.env').write_text('SECRET=fixture\n')
+    if not case_insensitive(root):
+        return
+    # The same file under another spelling is an alias, for every scope rule.
+    for value in ['.ENV', 'SRC/code.py', 'src/CODE.py', str(root / 'Src' / 'code.py')]:
+        with pytest.raises(GateError, match='alias'): c.check_path(engineer, value, root)
+    with pytest.raises(GateError): w.task('alias', write_roots=['SRC/code.py'])
+    w.task(); w.approve('task', 't1'); w.execute(); c.bind('session', 'engineer', 't1', 'worker')
+    denied = run_hook(c, w.event(tool='Read', tool_input={'file_path': str(root / '.ENV')}), 'governed')
+    assert denied['hookSpecificOutput']['permissionDecision'] == 'deny'
+    assert run_hook(c, w.event(tool='Read', tool_use_id='read-ok', tool_input={'file_path': 'src/code.py'}), 'governed') == {}
+
+
+def test_unicode_normalization_alias_and_stored_form(world):
+    import unicodedata
+    w = world; c = w.c; root = w.root; engineer = c.roles['engineer']
+    composed = unicodedata.normalize('NFC', 'src/résumé.py'); decomposed = unicodedata.normalize('NFD', composed)
+    (root / composed).write_text('fixture\n')
+    stored = next(p.name for p in (root / 'src').iterdir() if p.name.startswith('r') and p.name.endswith('sumé.py') or unicodedata.normalize('NFC', p.name) == 'résumé.py')
+    # The name as listed is always accepted, whatever form the filesystem stores.
+    assert c.check_path(engineer, 'src/' + stored, root) == 'src/' + stored
+    # A normalization-insensitive filesystem may open the other form; it never unlocks a deny rule.
+    secret = unicodedata.normalize('NFC', 'clé.pem')
+    for form in ('NFC', 'NFD'):
+        with pytest.raises(GateError, match='Sensitive'): c.check_path(engineer, unicodedata.normalize(form, secret), root)
+    # Letters that only full case folding maps to ASCII are aliases too ("\u017f" is long s).
+    for value in ['.EN\u1e7d'.replace('\u1e7d', 'V'), 'KEY.PE\u1e3e'.replace('\u1e3e', 'M'), 'docs/AGENT\u017f.md', '.mcp.j\u017fon']:
+        with pytest.raises(GateError): c.check_path(c.roles['orchestrator'], value, root, write=True, task=dict(id='x', write_roots=['.'], design_ref=None, ui_intent='none'))
+
+
+@pytest.mark.parametrize('value,valid', [
+    ('2026-12-11T10:00:00+00:00', True), ('2026-12-11T10:00:00Z', True), ('2026-12-11T10:00:00.5Z', True),
+    ('2026-12-11T10:00:00.123456789-03:30', True), ('not a time', False), ('2026-12-11', False),
+    ('2026-12-11T10:00:00', False), ('2026-13-01T00:00:00Z', False), ('2026-12-11T10:00:00Z\n', False),
+    ('2026-12-11 10:00:00Z', False), ('2026-12-11T10:00:00+0000', False), ('2026-12-11T24:00:00Z', False)])
+def test_date_time_contract_is_enforced_without_optional_packages(world, value, valid):
+    from contracts import parse_rfc3339
+    body = rec('time-case', uri='https://example.invalid/reference', applicable_version='v1', verified_at=value,
+               ttl_days=1, volatility='stable', digest='0' * 64, status='VERIFIED')
+    approval = rec('approval-time', target_kind='task', target_id='t1', target_digest='0' * 64, domain='task', expires_at=value)
+    if valid:
+        validate('evidence', body); validate('approval', approval)
+        assert parse_rfc3339(value).utcoffset() == dt.timedelta(0)
+    else:
+        for kind, record in (('evidence', body), ('approval', approval)):
+            with pytest.raises(ValidationError): validate(kind, record)
+        with pytest.raises(ValueError): parse_rfc3339(value)
+
+
+def test_fractional_and_zulu_timestamps_gate_identically_on_every_python(world):
+    w = world
+    at = (now() - dt.timedelta(minutes=5)).replace(microsecond=0)
+    w.evidence('zulu', at=at)
+    path = w.tmp / 'short.txt'; path.write_text('reviewed synthetic evidence short')
+    body = rec('short', uri='https://example.invalid/reference', applicable_version='v1',
+               verified_at=at.strftime('%Y-%m-%dT%H:%M:%S') + '.5Z', ttl_days=30, volatility='dynamic',
+               digest=file_digest(path), status='VERIFIED')
+    w.put('evidence', body, 'owner', path)
+    assert w.c.fresh('short')['id'] == 'short' and w.c.fresh('zulu')['id'] == 'zulu'
+
+
+def test_trace_export_time_is_exact_nanoseconds():
+    trace = dict(event='PreToolUse', at='2026-12-11T10:00:00.123457+00:00', outcome='PASS_THROUGH')
+    record = otlp_logs([trace])['resourceLogs'][0]['scopeLogs'][0]['logRecords'][0]
+    assert record['timeUnixNano'] == str(int(dt.datetime(2026, 12, 11, 10, tzinfo=dt.timezone.utc).timestamp()) * 10**9 + 123457000)
+
+
+def test_record_ids_are_unique_in_the_store_itself(world):
+    import sqlite3
+    w = world; w.task()
+    with pytest.raises(GateError, match='globally unique'):
+        w.put('feedback', rec('t1', task_id='t1', severity='low', issue='duplicate id', regression_case='none', evidence=[]))
+    with pytest.raises(sqlite3.IntegrityError):
+        w.c.db.execute("INSERT INTO records VALUES('feedback','t1','{}','0',NULL)")
+
+
+def test_one_version_source_for_package_modules_installer_and_documents():
+    import re
+    import delivery
+    root = Path(__file__).resolve().parents[1]
+    package = re.search(r'(?m)^version = "([^"]+)"$', (root / 'runtime/pyproject.toml').read_text())[1]
+    assert VERSION == delivery.VERSION == package
+    assert (root / 'README.md').read_text(encoding='utf-8').splitlines()[0].endswith('V' + package)
+    assert (root / 'README.fa.md').read_text(encoding='utf-8').splitlines()[0].endswith('V' + package)
+    assert ('## V' + package + ' ') in (root / 'CHANGELOG.md').read_text(encoding='utf-8')
+    # The launchers read the package metadata; a literal release number would drift.
+    for script in ('install.sh', 'scripts/bootstrap.sh', 'scripts/test-install.sh', 'scripts/check.sh'):
+        assert not re.search(r'\b\d+\.\d+\.\d+\b', re.sub(r'(?m)#.*$|3\.1\d|3, 10', '', (root / script).read_text())), script
+    # A runtime path in a guide must name the current release.
+    for doc in [*(root / 'docs').glob('*.md'), root / 'README.md', root / 'README.fa.md']:
+        for found in re.findall(r'agent-team-v5-(\d+\.\d+\.\d+)', doc.read_text(encoding='utf-8')):
+            assert found == package, (doc.name, found)
+
+
+def reference_validator(schema):
+    """The same contract checked by an independent JSON Schema implementation."""
+    from jsonschema import Draft202012Validator, FormatChecker, validators
+    from contracts import parse_rfc3339
+    formats = FormatChecker(formats=())
+    formats.checks('date-time', raises=ValueError)(lambda value: not isinstance(value, str) or bool(parse_rfc3339(value)))
+    exact = validators.extend(Draft202012Validator, type_checker=Draft202012Validator.TYPE_CHECKER.redefine('integer', lambda _, value: type(value) is int))
+    exact.check_schema(schema)
+    return exact(schema, format_checker=formats)
+
+
+def valid_sample(schema):
+    if 'anyOf' in schema: return valid_sample(schema['anyOf'][0])
+    if 'enum' in schema: return schema['enum'][0]
+    kind = schema['type']
+    if kind == 'string':
+        if 'format' in schema: return '2026-12-11T10:00:00+00:00'
+        pattern = schema.get('pattern', '')
+        return 'a' * 64 if '{64}' in pattern else 'a' * 128 if '{128}' in pattern else 'sample'
+    if kind == 'integer': return schema.get('const', schema.get('minimum', 0))
+    if kind == 'boolean': return True
+    if kind == 'null': return None
+    if kind == 'array':
+        item = schema['items']
+        wanted = max(1, schema.get('minItems', 0))
+        return item['enum'][:wanted] if 'enum' in item else [valid_sample(item) + str(i) if i else valid_sample(item) for i in range(wanted)]
+    return {name: valid_sample(item) for name, item in schema.get('properties', {}).items()}
+
+
+def mutated(schema, value):
+    """Yield variants of a valid value that probe every rule of its schema, at every depth."""
+    for wrong in (None, True, False, 0, 1, -1, 1.0, 0.5, 2**53, 2**63, '', 'x', 'sample\n', 'a' * 64, 'A' * 64, 'a' * 63, 'a' * 65,
+                  'a' * 20000, 'a' * 20001, '2026-12-11T10:00:00Z', '2026-12-11', '2026-12-11T24:00:00Z', 'date', [], ['x'], {}, {'x': 1}):
+        yield wrong
+    if 'anyOf' in schema:
+        for option in schema['anyOf']:
+            if isinstance(value, (dict, list)) or option.get('type') != 'null':
+                yield from mutated(option, valid_sample(option))
+        return
+    if 'enum' in schema:
+        yield from (*schema['enum'], schema['enum'][0].upper(), schema['enum'][0] + ' ')
+        return
+    kind = schema['type']
+    if kind == 'integer':
+        low, high = schema.get('minimum', 0), schema.get('maximum', 10)
+        yield from (low - 1, low, low + 1, high - 1, high, high + 1, float(low), str(low))
+    elif kind == 'string':
+        yield from ('-' + value, value + '\n', value + ' ', value[:-1], value * 2, ' ', value.upper())
+    elif kind == 'array':
+        item = valid_sample(schema['items'])
+        yield from ([], [item], [item, item], [item, valid_sample(schema['items'])], [item, None], [None], (item,))
+        if isinstance(item, str): yield [item, item + '2']; yield [item, item.upper()]
+        if isinstance(item, dict):
+            other = {**item, next(iter(item)): 'other'}
+            yield [item, other]; yield [item, dict(reversed(list(item.items())))]
+        for variant in mutated(schema['items'], item): yield [variant]
+    elif kind == 'object':
+        properties = schema.get('properties', {})
+        yield {**value, 'unexpected': 1}
+        for name in properties:
+            yield {k: v for k, v in value.items() if k != name}
+            for variant in mutated(properties[name], value[name]): yield {**value, name: variant}
+
+
+def test_contract_validator_agrees_with_independent_json_schema_implementation():
+    pytest.importorskip('jsonschema')
+    from jsonschema.exceptions import ValidationError as ReferenceError_
+    from contracts import SCHEMAS, ENVELOPE
+    compared = rejected = 0
+    for kind, schema in {**SCHEMAS, 'envelope': ENVELOPE}.items():
+        reference = reference_validator(schema)
+        sample = valid_sample(schema)
+        validate(kind, sample); reference.validate(sample)
+        for value in mutated(schema, sample):
+            try:
+                reference.validate(value); expected = True
+            except ReferenceError_:
+                expected = False
+            try:
+                validate(kind, value); actual = True
+            except ValidationError as exc:
+                actual = False
+                assert 'Contract violation at /' in str(exc)
+            assert actual == expected, (kind, value)
+            compared += 1; rejected += not expected
+    # Every contract is probed in depth, and most probes are violations.
+    assert compared > 5000 and compared / 2 < rejected < compared
+
+
+def test_contract_errors_never_echo_values_and_unsupported_schema_rules_fail_at_import():
+    import contracts
+    with pytest.raises(ValidationError) as failure:
+        validate('evidence', dict(valid_sample(contracts.SCHEMAS['evidence']), uri='SECRET-VALUE-DO-NOT-ECHO', digest='SECRET-DIGEST'))
+    assert 'SECRET' not in str(failure.value) and '/digest' in str(failure.value)
+    for unsupported in [{'type': 'string', 'minLength': 1, 'contentEncoding': 'base64'}, {'type': 'number'}, {'pattern': 'x'},
+                        {'type': 'object', 'properties': {'a': {'type': 'null'}}}, {'type': 'array', 'uniqueItems': True},
+                        {'type': 'string', 'format': 'email'}, {'enum': [1]}, {'type': 'object', 'properties': {}, 'additionalProperties': False, 'required': ['a']},
+                        {'type': 'array', 'items': {'type': 'string', 'oneOf': []}}]:
+        with pytest.raises(TypeError): contracts._audit(unsupported)
+
+
+def test_context_size_budget_for_route_roles_skills_and_daily_workflows():
+    """What every session or worker must read stays compact. Sizes are characters (about four per token).
+
+    Raise a limit only with a reason: each one is context paid again in every session or dispatch.
+    """
+    import re
+    root = Path(__file__).resolve().parents[1]
+    size = lambda p: len(p.read_text(encoding='utf-8'))
+    description = lambda p: len(re.search(r'(?m)^description: (.*)$', p.read_text(encoding='utf-8'))[1])
+    agents = sorted((root / 'templates/agents').glob('*.md'))
+    skills = sorted((root / 'templates/skills').glob('*/SKILL.md'))
+    assert size(root / 'templates/routing.md') <= 4000                      # loaded in every session
+    assert sum(map(description, agents)) <= 5000 and sum(map(description, skills)) <= 4500   # loaded in every session
+    for p in agents + skills:
+        assert description(p) <= 450, p
+    for p in agents:
+        assert size(p) <= 4500, p                                           # paid at every dispatch of the role
+    for p in skills:
+        assert size(p) <= 6500, p                                           # paid when the skill loads
+    for name in ('feature', 'bugfix', 'redesign', 'review', 'evaluate'):
+        assert size(root / 'prompts/workflows' / (name + '.md')) <= 3000, name   # one per task
+
+
+def test_independent_reviewers_are_read_only_by_tool_list():
+    import re
+    root = Path(__file__).resolve().parents[1]
+    for name in ('code-reviewer', 'security-reliability-lead'):
+        front = (root / 'templates/agents' / (name + '.md')).read_text(encoding='utf-8').split('\n---\n')[0]
+        tools = {t.strip() for t in re.search(r'(?m)^tools: (.*)$', front)[1].split(',')}
+        assert tools and not tools & {'Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Bash', 'PowerShell', 'Agent', 'Task', 'Workflow'}, name
+
+
+def test_cli_reports_contract_location_without_the_value(world, capsys, tmp_path):
+    import agentctl
+    record = tmp_path / 'evidence.json'
+    record.write_text(json.dumps(rec('e-cli', uri='SECRET-URI-DO-NOT-ECHO', applicable_version='v1', verified_at='yesterday',
+                                     ttl_days=1, volatility='stable', digest='0' * 64, status='VERIFIED')))
+    assert agentctl.main(['validate', 'evidence', str(record)]) == 2
+    message = capsys.readouterr().err
+    assert 'BLOCKED: Contract violation at /verified_at: format date-time' in message and 'SECRET' not in message and 'yesterday' not in message
+    record.write_text('{"version": 1, "version": 1}')
+    assert agentctl.main(['validate', 'evidence', str(record)]) == 2
+    assert 'BLOCKED: Duplicate JSON key' in capsys.readouterr().err

@@ -1,21 +1,18 @@
-"""Operator CLI and Claude Code command-hook adapter."""
+"""Operator CLI and Claude Code command-hook adapter.
+
+The `hook` command runs once per tool call: operator-only modules (key handling,
+the evaluation adapter, hook generation) are imported by the command that uses them.
+"""
 import argparse
-import getpass
 import json
 import os
 from pathlib import Path
 import re
-import shlex
-import shutil
-import subprocess
 import sys
 
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from contracts import VERSION, SCHEMAS, schema_document, validate
+from contracts import VERSION, SCHEMAS, ValidationError, schema_document, validate
 from controller import (Controller, GateError, PROTECTED, candidate, canonical, digest, file_digest,
                         head, load_json, private_write, read_json, recommend_capability, require, sign_record)
-from adapters import ClaudeCLIAdapter, otlp_logs
 
 
 def emit(value):
@@ -23,6 +20,7 @@ def emit(value):
 
 
 def secret_password(confirm=False):
+    import getpass
     require(sys.stdin.isatty() and sys.stderr.isatty(), "Signing/key generation requires an operator terminal")
     password = getpass.getpass("Operator key passphrase: ").encode()
     require(len(password) >= 12, "Use a strong passphrase of at least 12 characters")
@@ -32,6 +30,9 @@ def secret_password(confirm=False):
 
 
 def make_hooks(controller, mode, sandbox=False, domains=(), deny_read=(), claude_version=None):
+    import shlex
+    import shutil
+    import subprocess
     require(os.name != "nt", "Use WSL or reviewed native hook configuration on Windows")
     if claude_version is None and shutil.which("claude"):
         claude_version = subprocess.run(["claude", "--version"], capture_output=True, text=True, timeout=15, check=True).stdout
@@ -215,6 +216,9 @@ def main(argv=None):
             print(candidate(args.root, args.file, args.clean)); return 0
         if name == "recommend":
             emit(recommend_capability(read_json(args.file))); return 0
+        if name in ("keygen", "sign"):
+            from cryptography.hazmat.primitives import serialization
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
         if name == "keygen":
             key = Ed25519PrivateKey.generate()
             private_write(args.private_key, key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.BestAvailableEncryption(secret_password(True))))
@@ -226,6 +230,7 @@ def main(argv=None):
         if name == "eval-run":
             require(args.live, "Live model call not authorized; use --live only after fixture and budget review")
             require(not Path(args.output).exists(), "Evidence output already exists")
+            from adapters import ClaudeCLIAdapter
             receipt = ClaudeCLIAdapter().run(read_json(args.case), Path(args.fixture), Path(args.definitions))
             private_write(args.output, canonical(receipt)); emit({k: v for k, v in receipt.items() if k != "answer"}); return 0
         if name == "fleet-audit":
@@ -285,6 +290,7 @@ def main(argv=None):
             emit(run_hook(c, load_json(raw), args.mode))
         elif name == "trace":
             if args.format == "otlp":
+                from adapters import otlp_logs
                 emit(otlp_logs(c.trace_export()))
             else:
                 for item in c.trace_export():
@@ -303,7 +309,8 @@ def main(argv=None):
                 return 0
             print("Control-plane validation failed; inspect trusted state", file=sys.stderr)
             return 2
-        print("BLOCKED: " + (str(exc) if isinstance(exc, GateError) else type(exc).__name__ + "; inspect input/contract in trusted environment"), file=sys.stderr)
+        # A contract error names the location and rule only; other errors may carry input.
+        print("BLOCKED: " + (str(exc) if isinstance(exc, (GateError, ValidationError)) else type(exc).__name__ + "; inspect input/contract in trusted environment"), file=sys.stderr)
         return 2
 
 

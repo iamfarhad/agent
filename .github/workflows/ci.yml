@@ -16,9 +16,18 @@ jobs:
           - os: ubuntu-latest
             python: '3.10'
           - os: ubuntu-latest
+            python: '3.11'
+          - os: ubuntu-latest
+            python: '3.12'
+          - os: ubuntu-latest
             python: '3.13'
+          - os: ubuntu-latest
+            python: '3.14'
+          # macOS has a case-insensitive filesystem: the alias-path rules are exercised here.
           - os: macos-latest
             python: '3.12'
+          - os: macos-latest
+            python: '3.14'
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -29,11 +38,20 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Install source-test dependencies
         run: python -m pip install './runtime[test]'
-      - name: Run offline controller, delivery, native script, launcher and contract checks
+      - name: Run ShellCheck, offline controller, delivery, native script, launcher and contract checks
         run: |
           node --version
+          if [ "$RUNNER_OS" = Linux ]; then shellcheck --version; fi
           bash scripts/check.sh
       - name: Verify installed CLI
         run: |
           python -I -m agentctl --version
           python -I -m delivery --version
+      - name: Verify the runtime package alone (no test extras)
+        run: |
+          python -m venv "$RUNNER_TEMP/runtime"
+          "$RUNNER_TEMP/runtime/bin/python" -m pip install --disable-pip-version-check ./runtime
+          "$RUNNER_TEMP/runtime/bin/python" -I -c "import importlib.util as u; assert u.find_spec('jsonschema') is None and u.find_spec('pytest') is None; import agentctl, delivery"
+          "$RUNNER_TEMP/runtime/bin/agentctl" schema | cmp - examples/contracts.schema.json
+          "$RUNNER_TEMP/runtime/bin/agentctl" validate policy examples/policy.example.json
+          "$RUNNER_TEMP/runtime/bin/agent-delivery" --version
