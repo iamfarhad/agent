@@ -1,5 +1,34 @@
 # Changelog
 
+## V5.2.1 — Full repository review: alias-safe path rules, strict timestamps, faster hooks, simple update
+
+Security and correctness
+
+- Close a scope bypass on case-insensitive and normalizing filesystems (default macOS and Windows): `.ENV`, `.GIT/config`, `.CLAUDE/…`, `claude.md` and `UI/…` opened the protected file while every rule compared the other spelling. An existing path is now accepted only under the name its directory lists, for tool calls, task and delegation scopes, design roots, manifests and result artifacts. Deny rules (secret patterns, control paths, protected, UI and foundation roots) compare case- and normalization-insensitively, including for files that do not exist yet. The delivery planner and the native stage workflow apply the same rule to writer scopes and overlap checks.
+- Enforce `date-time` in every contract. The check was silently skipped unless an optional package happened to be installed, so `"verified_at": "not a time"` validated. Timestamps are RFC 3339 with an offset and parse identically on Python 3.10 to 3.14 (short fractions, `Z`, no hour 24).
+- Enforce globally unique record IDs in the store of a new state, not only in the controller. Export trace times as exact integer nanoseconds.
+- The delivery observer hook can no longer surface a traceback or a failing status for any payload.
+
+Speed and dependencies
+
+- Controller hooks start about 60% faster (measured medians 208 → 82 ms observe, 252 → 102 ms governed read; see [runtime](docs/RUNTIME.md#hook-cost)). Contracts are checked by a small standard-library validator that refuses, at import, any schema rule it does not implement; a differential test proves it agrees with `jsonschema` on more than 5,000 generated records. The signature library, Git support and operator-only modules load only where used.
+- `jsonschema` and its four transitive packages are no longer installed with the runtime (test extra only). The runtime depends on `cryptography` alone. Contracts remain standard JSON Schema; `agentctl schema` is unchanged.
+
+Install and update
+
+- `install.sh --update` fast-forwards a clean framework checkout, lists the incoming commits and continues with the new installer. `install.sh --repair` moves an incomplete runtime aside and reinstalls. `install.sh --version` prints the release.
+- A failed or interrupted runtime setup no longer blocks the next run: the incomplete environment is moved to `<runtime>.failed-…` (never deleted) and the same command works again.
+- Find a Python 3.10+ interpreter automatically (`python3`, then `python3.14` … `python3.10`); stock macOS `python3` is 3.9 and previously stopped the installer. `AGENT_TEAM_PYTHON` selects one explicitly. A missing `venv` module gets a direct instruction.
+- Build the package from a private copy, so the reviewed checkout is never modified and stale build output cannot enter a new runtime. One version source (`runtime/pyproject.toml`) for the installer, launcher and tests.
+- `agent-delivery setup --upgrade` replaces exactly this checkout's own generated observer entries and stage workflow from an earlier runtime; `agent-delivery status` reports `UPGRADE_REQUIRED`, `stale_hook_entries` and the next step. Policy, permissions, controller hooks and hand-edited entries are never replaced.
+
+Templates, documents and checks
+
+- Independent reviewers (`code-reviewer`, `security-reliability-lead`) ship with a read-only tool list instead of an instruction alone. A size budget test keeps the always-loaded route, roles, skills and workflow prompts compact.
+- Add a [command reference](docs/CLI.md), [troubleshooting](docs/TROUBLESHOOTING.md) and the [5.2.1 review](docs/REVIEW-5.2.1.md); restructure install and upgrade into steps. CI adds ShellCheck, Python 3.11, 3.12 and 3.14, and an installed-package smoke test.
+
+Upgrade notes: a record signed with a non-RFC 3339 timestamp must be reissued; scopes and inventories must use listed file-name spelling; register a new manifest for 5.2.1. Existing state stays readable.
+
 ## V5.2.0 — Practical daily delivery, automatic activity and risk-based orchestration
 
 - Add installable `agent-delivery` CLI with deterministic L0–L4/independent-risk routing, actual dependencies, disjoint writer/resource validation and explicit lightweight/governed policy. No signed per-call ledger for approved ordinary lightweight tasks; keep mandatory signed `agentctl` gates, independent review and separate real qualification. Strict controller schema/behavior unchanged.

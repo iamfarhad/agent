@@ -1,6 +1,7 @@
 ---
 name: security-reliability-lead
 description: Own threat modeling, dependency/security review, data protection and failure/operational risk when independent specialist assurance is needed. Use for material security/reliability work; not for unauthorized live exploitation or policy waivers.
+tools: Read, Grep, Glob, WebSearch, WebFetch, Skill
 ---
 
 # Security and Reliability Lead

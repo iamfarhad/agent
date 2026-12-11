@@ -2,6 +2,8 @@
 
 Standard-library only. The strict controller remains independent; nothing in this
 module grants, records or substitutes for a signed approval or a release gate.
+The `hook` command runs once per observed event: modules only setup or planning
+need are imported where they are used.
 """
 import argparse
 from collections import Counter
@@ -15,9 +17,8 @@ import shlex
 import sqlite3
 import stat
 import sys
-import tempfile
 
-VERSION = "5.2.0"
+VERSION = "5.2.1"
 LEVELS = ("trivial", "local", "feature", "architecture", "greenfield")
 IMPACTS = frozenset(("product", "architecture", "database", "ui", "copy", "backend",
                      "frontend", "mobile", "business", "platform", "security", "finance",
@@ -37,6 +38,7 @@ TOOLS = DISPATCH_TOOLS | frozenset(("SubagentHandback", "TaskCreate", "TaskUpdat
                                   "Bash", "PowerShell", "Edit", "Write", "MultiEdit", "NotebookEdit"))
 CONFIG = ".claude/agent-team-delivery.json"
 SETTINGS = ".claude/settings.local.json"
+WORKFLOW = ".claude/workflows/team-delivery.js"
 PROTECTED = (".git", ".claude", ".agent-framework", ".mcp.json", "CLAUDE.md", "AGENTS.md")
 MAX_INPUT = 4 * 1024 * 1024
 
@@ -127,12 +129,23 @@ def load_policy(root):
     return policy
 
 
+def fold(value):
+    """Comparison key for deny-lists: equal for every spelling one file can have."""
+    import unicodedata
+    return unicodedata.normalize("NFC", unicodedata.normalize("NFC", value).casefold())
+
+
+PROTECTED_FOLDED = frozenset(item.casefold() for item in PROTECTED)  # ASCII names: already normalized.
+
+
 def relative_scope(path, root=None):
     require(isinstance(path, str) and path and len(path) <= 512 and not any(c in path for c in "\\\x00\n\r*?[]"), "Invalid scope path")
     p = PurePosixPath(path)
     require(not p.is_absolute() and p.as_posix() == path and all(x not in (".", "..") for x in p.parts) and p.parts, "Scope must be a normalized relative path")
-    require(not any(overlap(path, item) for item in PROTECTED) and not any(x in PROTECTED for x in p.parts), "Protected scope path")
-    require(not any(x == ".env" or x.startswith(".env.") or x.endswith((".pem", ".key")) for x in p.parts), "Sensitive scope path")
+    # A case-insensitive filesystem opens ".CLAUDE" as ".claude": compare folded names.
+    parts = [fold(x) for x in p.parts]
+    require(not any(x in PROTECTED_FOLDED for x in parts), "Protected scope path")
+    require(not any(x == ".env" or x.startswith(".env.") or x.endswith((".pem", ".key")) for x in parts), "Sensitive scope path")
     if root is not None:
         # Check existing ancestors as well as future files. No symlink traversal.
         for i in range(1, len(p.parts) + 1):
@@ -184,12 +197,12 @@ def _make_plan(spec, policy, root=None):
         seen_roles.add(w["role"])
         require(isinstance(w["paths"], list) and 0 < len(w["paths"]) <= 64, "Writer needs narrow explicit paths")
         paths = [relative_scope(p, root) for p in w["paths"]]
-        require(len(set(paths)) == len(paths), "Duplicate writer paths")
+        require(len({fold(x) for x in paths}) == len(paths), "Duplicate writer paths")
         require(isinstance(w["resources"], list) and all(isinstance(r, str) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,100}", r) for r in w["resources"]), "Invalid shared resource identifiers")
         require(len(set(w["resources"])) == len(w["resources"]), "Duplicate resources")
     if len(writers) == 2:
         a, b = writers
-        require(not any(overlap(p, q) for p in a["paths"] for q in b["paths"]), "Overlapping writer scopes; serialize or narrow them")
+        require(not any(overlap(fold(p), fold(q)) for p in a["paths"] for q in b["paths"]), "Overlapping writer scopes; serialize or narrow them")
         require(not (set(a["resources"]) & set(b["resources"])), "Shared write resources; serialize")
     def stage(name, tasks, *, executor="read-only", depends=()):
         if not tasks:
@@ -323,31 +336,83 @@ def hooks(root):
     return {"hooks": result}
 
 
-def merge_hooks(settings, fragment):
-    groups = settings.setdefault("hooks", {})
+def generated_hook(command, root):
+    """True only for the exact command shape `hooks()` generates for this checkout."""
+    if not isinstance(command, str) or " -I -m delivery hook --project " not in command:
+        return False
+    try:
+        tokens = shlex.split(command)
+    except ValueError:
+        return False
+    return (len(tokens) == 7 and tokens[1:] == ["-I", "-m", "delivery", "hook", "--project", str(root)]
+            and os.path.isabs(tokens[0]) and re.fullmatch(r"(python|pypy)[0-9.]*", os.path.basename(tokens[0])) is not None)
+
+
+def outdated_handlers(groups, fragment):
+    """Yield (event, group, handlers): delivery observer entries that are not the current generated group."""
+    for name, existing in groups.items():
+        for group in existing:
+            if group in fragment["hooks"].get(name, ()):
+                continue
+            found = [h for h in group["hooks"] if isinstance(h.get("command"), str) and " -I -m delivery hook --project " in h["command"]]
+            if found:
+                yield name, group, found
+
+
+def checked_groups(settings):
+    groups = settings.get("hooks", {})
     require(isinstance(groups, dict), "Malformed settings hooks")
+    for existing in groups.values():
+        require(isinstance(existing, list), "Malformed existing hook groups")
+        for group in existing:
+            require(isinstance(group, dict) and isinstance(group.get("hooks"), list), "Malformed hook group")
+            require(all(isinstance(handler, dict) for handler in group["hooks"]), "Malformed hook handler")
+    return groups
+
+
+def stale_hooks(settings, root):
+    """Count outdated observer entries: (replaceable by `setup --upgrade`, needing a manual edit)."""
+    found = [h for _, _, group in outdated_handlers(checked_groups(settings), hooks(root)) for h in group]
+    replaceable = sum(generated_hook(h["command"], root) for h in found)
+    return replaceable, len(found) - replaceable
+
+
+def merge_hooks(settings, fragment, root=None, upgrade=False):
+    """Add the generated observer hooks; return the number of replaced entries.
+
+    An entry from an earlier runtime (same generated shape, same checkout, another
+    interpreter) is replaced only with `upgrade`. Unknown hooks, strict controller
+    hooks and a delivery hook of any other shape are never changed.
+    """
+    settings.setdefault("hooks", {})
+    groups = checked_groups(settings)
+    outdated = list(outdated_handlers(groups, fragment))
+    for _, _, found in outdated:
+        require(upgrade and root is not None and all(generated_hook(h["command"], root) for h in found),
+                "Earlier or custom delivery hook present. Review it, then rerun setup with --upgrade to replace "
+                "this checkout's own generated entries; change any other entry by hand")
+    for name, group, found in outdated:
+        rest = [h for h in group["hooks"] if h not in found]
+        position = next(i for i, g in enumerate(groups[name]) if g is group)
+        if rest:
+            groups[name][position] = {**group, "hooks": rest}
+        else:
+            del groups[name][position]
     for name, additions in fragment["hooks"].items():
         existing = groups.setdefault(name, [])
-        require(isinstance(existing, list), "Malformed existing hook groups")
-        # Replace ONLY our previous generated command (same module/project); keep
-        # unknown hooks and strict controller settings intact. A new version gets a new interpreter.
         for addition in additions:
-            if addition in existing:
-                continue
-            for group in existing:
-                require(isinstance(group, dict) and isinstance(group.get("hooks"), list), "Malformed hook group")
-                for handler in group["hooks"]:
-                    require(isinstance(handler, dict), "Malformed hook handler")
-                    cmd = handler.get("command", "")
-                    if isinstance(cmd, str) and " -I -m delivery hook --project " in cmd:
-                        raise DeliveryError("Older/custom delivery hook present; review and replace only that entry before setup")
-            existing.append(addition)
-    return settings
+            if addition not in existing:
+                existing.append(addition)
+    for name in {name for name, _, _ in outdated}:
+        if not groups[name]:
+            del groups[name]
+    return sum(len(found) for _, _, found in outdated)
 
 
 def atomic_write(path, data):
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     require(not path.parent.is_symlink() and not path.is_symlink(), "Refuse symlinked settings")
+    import tempfile
     fd, temporary = tempfile.mkstemp(prefix=".delivery-", dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as f:
@@ -364,8 +429,13 @@ def atomic_json(path, value):
     atomic_write(path, (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
 
 
-def setup(root, policy, workflow_source):
-    """Run only after local installation approval; never changes authority settings."""
+def setup(root, policy, workflow_source, upgrade=False):
+    """Run only after local installation approval; never changes authority settings.
+
+    `upgrade` replaces exactly two generated artifacts of an earlier runtime: this
+    checkout's own observer hook entries and the installed stage workflow. The
+    delivery policy, permissions and every other hook are never replaced.
+    """
     validate_policy(policy)
     path = root / CONFIG
     if path.exists() or path.is_symlink():
@@ -375,22 +445,29 @@ def setup(root, policy, workflow_source):
     require(source.name == "team-delivery.js" and source.is_file() and not source.is_symlink(), "Select the reviewed native workflow source")
     workflow = source.read_bytes()
     require(0 < len(workflow) <= 128 * 1024 and workflow.startswith(b"export const meta = {"), "Invalid native workflow source")
-    destination = root / ".claude/workflows/team-delivery.js"
+    destination = root / WORKFLOW
     require(not destination.parent.is_symlink() and not destination.is_symlink(), "Refuse symlinked workflow destination")
+    previous = None
     if destination.exists():
-        require(destination.is_file() and destination.read_bytes() == workflow, "Existing native workflow differs; review and migrate it explicitly")
+        require(destination.is_file(), "Existing native workflow is not a regular file")
+        current = destination.read_bytes()
+        if current != workflow:
+            require(upgrade, "Existing native workflow differs. Review the difference, then rerun setup with --upgrade to replace it")
+            previous = hashlib.sha256(current).hexdigest()
     before = settings_file(root, SETTINGS)
-    # Validate all merging before either write. No automatic changes to permissions.
+    # Validate all merging before any write. No automatic changes to permissions.
     import copy
-    after = merge_hooks(copy.deepcopy(before), hooks(root))
+    after = copy.deepcopy(before)
+    replaced = merge_hooks(after, hooks(root), root, upgrade)
     if not path.exists():
         atomic_json(path, policy)
-    if not destination.exists():
+    if previous is not None or not destination.exists():
         atomic_write(destination, workflow)
     if before != after:
         atomic_json(root / SETTINGS, after)
     return {"mode": policy["mode"], "policy": CONFIG, "settings": SETTINGS, "activity": "CONFIGURED_NOT_VERIFIED",
-            "workflow": str(destination.relative_to(root)), "workflow_sha256": hashlib.sha256(workflow).hexdigest(), "authorization": "NONE"}
+            "workflow": WORKFLOW, "workflow_sha256": hashlib.sha256(workflow).hexdigest(),
+            "replaced_workflow_sha256": previous, "replaced_hook_entries": replaced, "authorization": "NONE"}
 
 
 def fingerprint(root, value):
@@ -533,13 +610,15 @@ def main(argv=None):
             p.add_argument("--workflow-source", required=True)
             p.add_argument("--governed-impact", choices=sorted(IMPACTS), action="append", default=[])
             p.add_argument("--native-local-build", action="store_true")
+            p.add_argument("--upgrade", action="store_true",
+                           help="Replace this checkout's own generated hook entries and stage workflow from an earlier runtime")
         if cmd == "summary":
             p.add_argument("--session")
     args = parser.parse_args(argv)
     try:
         root = safe_root(args.project)
         if args.command == "setup":
-            result = setup(root, {"schema": 1, "mode": args.mode, "governed_impacts": sorted(set(args.governed_impact)), "native_local_build": args.native_local_build}, args.workflow_source)
+            result = setup(root, {"schema": 1, "mode": args.mode, "governed_impacts": sorted(set(args.governed_impact)), "native_local_build": args.native_local_build}, args.workflow_source, args.upgrade)
         elif args.command == "hooks":
             result = hooks(root)
         elif args.command == "plan":
@@ -555,8 +634,12 @@ def main(argv=None):
             expected = hooks(root)["hooks"]
             require(isinstance(configured, dict), "Malformed settings hooks")
             missing = [k for k, groups in expected.items() if not isinstance(configured.get(k), list) or not all(g in configured[k] for g in groups)]
-            result = {"mode": policy["mode"], "missing_hook_events": missing,
-                      "configuration": "INCOMPLETE" if missing or explicitly_disabled or not (root / ".claude/workflows/team-delivery.js").is_file() else "CONFIGURED_NOT_VERIFIED",
+            stale, custom = stale_hooks(local_settings, root)
+            result = {"mode": policy["mode"], "runtime": VERSION, "missing_hook_events": missing,
+                      "configuration": "UPGRADE_REQUIRED" if stale and not custom else "INCOMPLETE" if custom or missing or explicitly_disabled or not (root / WORKFLOW).is_file() else "CONFIGURED_NOT_VERIFIED",
+                      "stale_hook_entries": stale, "custom_hook_entries": custom,
+                      "next_step": ("Review and change the custom or other-checkout delivery hook entries by hand; setup does not replace them." if custom
+                                    else "Rerun setup with --upgrade from this runtime after reviewing the change." if stale else None),
                       "local_hooks_disabled": explicitly_disabled,
                       "activity": summary(root), "authorization": "NONE"}
         else:
@@ -564,12 +647,16 @@ def main(argv=None):
             return 0
         print(json.dumps(result, indent=2, sort_keys=True))
         return 0
-    except (DeliveryError, OSError, ValueError, TypeError, sqlite3.Error) as exc:
+    except Exception as exc:
         if args.command == "hook":
-            # Best-effort observation, never an authorization decision. No payload in errors.
+            # Best-effort observation, never an authorization decision. No payload in
+            # errors, and no failure (including a pathological payload) may surface
+            # as a hook error or a traceback in the session.
             print("Agent delivery observation unavailable; inspect setup and hook status.", file=sys.stderr)
             return 0
-        print("Delivery error: " + str(exc), file=sys.stderr)
+        if not isinstance(exc, (DeliveryError, OSError, ValueError, TypeError, RecursionError, sqlite3.Error)):
+            raise
+        print("Delivery error: " + (str(exc) or type(exc).__name__), file=sys.stderr)
         return 2
 
 

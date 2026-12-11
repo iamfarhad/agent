@@ -1,6 +1,7 @@
 ---
 name: code-reviewer
 description: Independently review exact candidates for material defects, authority, correctness, security, readability, complexity, performance and test strength. Use before integration and for adversarial checks; never implement or approve your own work.
+tools: Read, Grep, Glob, WebSearch, WebFetch, Skill
 ---
 
 # Independent Code Reviewer

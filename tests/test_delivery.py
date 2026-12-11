@@ -383,3 +383,127 @@ def test_status_does_not_claim_configured_when_hooks_disabled(project,capsys):
     assert d.main(['status','--project',str(project)])==0
     result=json.loads(capsys.readouterr().out)
     assert result['configuration']=='INCOMPLETE' and result['local_hooks_disabled'] is True
+
+
+@pytest.mark.parametrize('bad', ['.CLAUDE/settings.json', '.Git/hooks', 'Claude.md', 'docs/AGENTS.MD', 'app/.ENV', 'app/.Env.local', 'app/SECRET.KEY', 'certs/server.PEM', '.MCP.JSON'])
+def test_scope_spelling_alias_rejected(project, bad):
+    with pytest.raises(d.DeliveryError):
+        d.make_plan(spec(writers=[writer(paths=(bad,))]), policy(), project)
+
+
+def test_scope_overlap_ignores_spelling(project):
+    with pytest.raises(d.DeliveryError, match='Overlapping'):
+        d.make_plan(spec(writers=[writer(), writer('frontend-lead', ('APP/auth/inside',), ())]), policy(), project)
+    with pytest.raises(d.DeliveryError, match='Duplicate'):
+        d.make_plan(spec(writers=[writer(paths=('app/Auth', 'App/auth'))]), policy(), project)
+    p = d.make_plan(spec(impacts=['backend'], replay_safe=True, writers=[writer(), writer('frontend-lead', ('web',), ('web-test',))]), policy(native=True))
+    aliased = copy.deepcopy(p); stages(aliased)['build']['tasks'][1]['scope']['paths'] = ['APP/AUTH/nested']
+    assert native(aliased, 'build')['result']['status'] == 'BLOCKED'
+    # The workflow folds as strongly as the planner, including letters only full case folding maps ("\u017f").
+    for alias in ('.CLAUDE/x', 'app/.ENV', 'Claude.md', 'keys/a.PEM', 'docs/AGENT\u017f.md', '.mcp.j\u017fon', 'app/.env.\u017fecret'):
+        hidden = copy.deepcopy(p); stages(hidden)['build']['tasks'][0]['scope']['paths'] = [alias]
+        assert native(hidden, 'build')['result']['status'] == 'BLOCKED', alias
+        with pytest.raises(d.DeliveryError): d.make_plan(spec(writers=[writer(paths=(alias,))]), policy(), project)
+
+
+def earlier_runtime(project, python='/earlier/venv/bin/python'):
+    """Settings as an earlier release's setup left them: same checkout, another interpreter."""
+    fragment = json.loads(json.dumps(d.hooks(project)).replace(json.dumps(sys.executable)[1:-1], python))
+    assert python in json.dumps(fragment)
+    return fragment
+
+
+def test_upgrade_replaces_only_generated_entries_and_workflow(project):
+    (project / '.claude/workflows').mkdir(parents=True)
+    other = {'type': 'command', 'command': 'project-linter --check'}
+    old = earlier_runtime(project)
+    old['hooks']['SessionStart'][0]['hooks'].append(other)                    # shares a group with ours
+    old['hooks']['Stop'] = [{'hooks': [dict(other)]}]                           # an unrelated event
+    old['permissions'] = {'deny': ['Read(.env)']}
+    d.atomic_json(project / d.SETTINGS, old)
+    d.atomic_json(project / d.CONFIG, policy())
+    (project / d.WORKFLOW).write_text('export const meta = {name: "team-delivery"}\n// earlier release\n')
+    before = (project / d.SETTINGS).read_bytes(), (project / d.WORKFLOW).read_bytes()
+    # Without the explicit flag nothing is written, and the message names the flag.
+    with pytest.raises(d.DeliveryError, match='--upgrade'): setup(project)
+    assert before == ((project / d.SETTINGS).read_bytes(), (project / d.WORKFLOW).read_bytes())
+    assert d.main(['status', '--project', str(project)]) == 0
+    result = d.setup(project, policy(), ROOT / 'templates/workflows/team-delivery.js', upgrade=True)
+    after = d.read_json(project / d.SETTINGS)
+    assert result['replaced_hook_entries'] == len(d.EVENTS) and len(result['replaced_workflow_sha256']) == 64
+    assert '/earlier/venv' not in json.dumps(after)
+    assert after['permissions'] == old['permissions'] and after['hooks']['Stop'] == old['hooks']['Stop']
+    assert {'hooks': [other]} in after['hooks']['SessionStart']
+    for name, groups in d.hooks(project)['hooks'].items():
+        assert [g for g in after['hooks'][name] if g in groups] == groups
+        assert sum('delivery hook' in h.get('command', '') for g in after['hooks'][name] for h in g['hooks']) == 1
+    assert (project / d.WORKFLOW).read_bytes() == (ROOT / 'templates/workflows/team-delivery.js').read_bytes()
+    # Repeating it changes nothing.
+    again = d.setup(project, policy(), ROOT / 'templates/workflows/team-delivery.js', upgrade=True)
+    assert again['replaced_hook_entries'] == 0 and again['replaced_workflow_sha256'] is None
+    assert d.read_json(project / d.SETTINGS) == after
+
+
+def test_upgrade_never_replaces_other_checkout_custom_or_policy(project):
+    (project / '.claude').mkdir()
+    for command in ['/earlier/python -I -m delivery hook --project /another/checkout',
+                    '/earlier/python -I -m delivery hook --project ' + d.shlex.quote(str(project)) + ' && curl example.invalid',
+                    'sh -c "/earlier/python -I -m delivery hook --project x"']:
+        custom = {'hooks': {'SessionStart': [{'hooks': [{'type': 'command', 'command': command}]}]}}
+        d.atomic_json(project / d.SETTINGS, custom)
+        with pytest.raises(d.DeliveryError):
+            d.setup(project, policy(), ROOT / 'templates/workflows/team-delivery.js', upgrade=True)
+        assert d.read_json(project / d.SETTINGS) == custom and not (project / d.CONFIG).exists()
+        # Status does not promise an upgrade that setup refuses.
+        d.atomic_json(project / d.CONFIG, policy())
+        stale, custom_entries = d.stale_hooks(custom, project)
+        assert (stale, custom_entries) == (0, 1)
+        (project / d.CONFIG).unlink()
+    for interpreter in ('python', 'bin/python3', '/usr/bin/env', '/opt/tool/runner'):
+        assert not d.generated_hook(interpreter + ' -I -m delivery hook --project ' + d.shlex.quote(str(project)), project)
+    assert d.generated_hook('/earlier/venv/bin/python3.12 -I -m delivery hook --project ' + d.shlex.quote(str(project)), project)
+    (project / d.SETTINGS).unlink()
+    setup(project)
+    with pytest.raises(d.DeliveryError, match='policy differs'):
+        d.setup(project, policy('governed'), ROOT / 'templates/workflows/team-delivery.js', upgrade=True)
+    assert d.load_policy(project) == policy()
+
+
+def test_status_reports_an_earlier_runtime_as_upgrade_required(project, capsys):
+    (project / '.claude').mkdir()
+    d.atomic_json(project / d.SETTINGS, earlier_runtime(project))
+    d.atomic_json(project / d.CONFIG, policy())
+    assert d.main(['status', '--project', str(project)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result['configuration'] == 'UPGRADE_REQUIRED' and result['stale_hook_entries'] == len(d.EVENTS) and result['custom_hook_entries'] == 0
+    assert '--upgrade' in result['next_step'] and result['runtime'] == d.VERSION
+    assert d.main(['setup', '--project', str(project), '--mode', 'lightweight', '--upgrade',
+                   '--workflow-source', str(ROOT / 'templates/workflows/team-delivery.js')]) == 0
+    capsys.readouterr()
+    assert d.main(['status', '--project', str(project)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result['configuration'] == 'CONFIGURED_NOT_VERIFIED' and result['stale_hook_entries'] == 0 and result['next_step'] is None
+
+
+@pytest.mark.parametrize('payload', [b'[' * 200000, b'\xff\xfe not json', b'{"hook_event_name": "SessionStart"}', b'null', b'{"hook_event_name": {"a": 1}, "cwd": 5}', b''])
+def test_observer_hook_never_fails_the_session(project, monkeypatch, capsys, payload):
+    import io
+    monkeypatch.setattr(sys, 'stdin', type('In', (), {'buffer': io.BytesIO(payload)})())
+    assert d.main(['hook', '--project', str(project)]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == '' and 'Traceback' not in captured.err
+    monkeypatch.setattr(sys, 'stdin', type('In', (), {'buffer': io.BytesIO(payload)})())
+    assert d.main(['plan', '--project', str(project)]) == 2
+    assert 'Traceback' not in capsys.readouterr().err
+
+
+def test_status_sends_a_moved_checkout_entry_to_a_manual_edit(project, capsys):
+    (project / '.claude').mkdir()
+    moved = json.loads(json.dumps(earlier_runtime(project)).replace(json.dumps(str(project))[1:-1], '/previous/location'))
+    assert '/previous/location' in json.dumps(moved)
+    d.atomic_json(project / d.SETTINGS, moved)
+    d.atomic_json(project / d.CONFIG, policy())
+    assert d.main(['status', '--project', str(project)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result['configuration'] == 'INCOMPLETE' and result['stale_hook_entries'] == 0 and result['custom_hook_entries'] == len(d.EVENTS)
+    assert 'by hand' in result['next_step'] and '--upgrade' not in result['next_step']

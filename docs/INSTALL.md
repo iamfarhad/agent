@@ -1,6 +1,6 @@
 # Installation and migration — V5
 
-[Home](../README.md) · [Runtime and operator guide](RUNTIME.md) · [Design tools](DESIGN.md) · [Architecture and DBA](ARCHITECTURE.md) · [Usage](USAGE.md) · [Desktop/Cursor/VS Code](INTERFACES.md) · [Workflows](../prompts/workflows/README.md) · [فارسی](../README.fa.md)
+[Home](../README.md) · [Runtime and operator guide](RUNTIME.md) · [Design tools](DESIGN.md) · [Architecture and DBA](ARCHITECTURE.md) · [Usage](USAGE.md) · [Commands](CLI.md) · [Troubleshooting](TROUBLESHOOTING.md) · [Desktop/Cursor/VS Code](INTERFACES.md) · [Workflows](../prompts/workflows/README.md) · [فارسی](../README.fa.md)
 
 ## 1. Prerequisites
 
@@ -16,9 +16,36 @@ cd /path/to/your/project
 bash "$HOME/agent-framework/install.sh"
 ```
 
-The installer first runs read-only project, profile, workflow and branch preflight. It prepares the matching Python environment at `$HOME/.venvs/agent-team-v5-5.2.0` or reuses it if its executable and version are verified. No shell activation, global Python changes, sudo, automatic updates, or install of test dependencies is needed. The first run downloads build/runtime dependencies from the configured Python package source; review/pin dependencies or use an approved mirror/offline wheel bundle according to your supply-chain policy. Earlier environments are not overwritten or removed. If a partial/corrupt environment exists, the installer stops and tells the operator where to inspect/rename it after stopping dependent sessions. It never deletes a project or runtime to retry. The normal install then starts Claude in Plan Mode; approve the reviewed local plan. If the CLI is absent, it produces a GUI prompt. `--gui` selects GUI explicitly (copies via `pbcopy` when available), `--prompt-only` prints the prompt, and `--check` validates the target without creating an environment or invoking Claude. `--profile auto` and `--workflow auto` are defaults. For new products first initialize the intended Git directory with `git init -b main`; the installer never initializes or switches Git itself.
+To update later, run the same command with `--update` from the same project:
 
-The installer handles local runtime preparation, not signing authority, real project permissions, actual MCP setup or independent qualification. The owner reviews the plan before any project edits and performs necessary protected operator steps. Do not equate the installer exit code or successful GUI copy with project installation completion.
+```bash
+bash "$HOME/agent-framework/install.sh" --update
+```
+
+| Command | What it does |
+| --- | --- |
+| `install.sh` | Preflight, prepare or reuse the runtime of this release, open a Claude Code Plan Mode session. |
+| `install.sh --update` | Fast-forward the framework checkout from its upstream, list the incoming commits, then continue with the new installer. Only a clean checkout is updated; no merge, rebase, stash or discard. |
+| `install.sh --repair` | Move an incomplete runtime of this release aside (never delete it) and install it again. |
+| `install.sh --gui` | Prepare the runtime and copy the plan instruction (macOS `pbcopy`), otherwise print it. No standalone CLI needed. |
+| `install.sh --prompt-only` | Prepare the runtime and print the plan instruction. |
+| `install.sh --check` | Read-only preflight of the target, branch, profile and workflow. Creates nothing and does not start Claude. |
+| `install.sh --version` | Print the framework version. |
+
+Options combine: `--update --gui`, `--repair --prompt-only`, `--profile full,fintech`, `--workflow greenfield`, `--branch current`. `--profile auto` and `--workflow auto` are the defaults. For a new product first initialize the intended Git directory with `git init -b main`; the installer never initializes or switches Git itself.
+
+**What the installer does, in order.**
+
+1. Read-only preflight of the project, profile, workflow and installation branch. An invalid target stops here, before anything is written.
+2. Find a Python 3.10+ interpreter: `python3`, then `python3.14` … `python3.10` on `PATH`. Stock macOS ships `python3` as 3.9, so a newer Homebrew or python.org interpreter is used automatically. Set `AGENT_TEAM_PYTHON=/path/to/python` to choose one; an unsuitable explicit choice is an error, not a silent fallback.
+3. Prepare the runtime at `$HOME/.venvs/agent-team-v5-<version>` (for this release `$HOME/.venvs/agent-team-v5-5.2.1`), or reuse it when its executables report the same version. The package is built from a private temporary copy, so the reviewed checkout is not modified. No shell activation, global Python change, sudo or test dependency is needed.
+4. Start Claude Code in Plan Mode with the reviewed source available, or produce the GUI prompt when the CLI is absent.
+
+**What it never does.** It never deletes a runtime, switches or creates a branch, commits, pushes, overwrites project team files, approves a plan, or updates the framework unless you pass `--update`. Each release has its own runtime folder; earlier ones stay until you remove them. After a new runtime is installed next to an earlier one, the installer names the earlier folders: remove them only after the approved migration has rerun `agent-delivery setup ... --upgrade`, `agent-delivery status` reports no stale entries, and no session uses them.
+
+**If runtime setup fails** (network, package index, interrupted run), the incomplete environment is moved to `<runtime>.failed-<UTC time>-<pid>` and the same command can simply be run again. An unusable runtime left by another run, or one that another installer may still be writing, stops the installer; when no installer is running, `--repair` moves it aside and reinstalls. See [troubleshooting](TROUBLESHOOTING.md).
+
+The first run downloads the build backend and one runtime dependency (`cryptography`) from the configured Python package source; review or pin them, or use an approved mirror or offline wheel bundle, according to your supply-chain policy. The installer handles local runtime preparation, not signing authority, real project permissions, actual MCP setup or independent qualification. The owner reviews the plan before any project edits and performs necessary protected operator steps. Do not equate the installer exit code or successful GUI copy with project installation completion.
 
 ### Advanced/manual runtime setup and source tests
 
@@ -33,7 +60,7 @@ bash scripts/check.sh
 agentctl --version
 ```
 
-The project uses jsonschema and cryptography, SQLite with JSON functions from Python, and optional pytest for tests. The controller is local and does not start a daemon or contact providers for ordinary commands. Use an external protected operator environment; same-account access is not isolation.
+The runtime uses `cryptography` (Ed25519 signatures) and the Python standard library, including SQLite with JSON functions. The contracts stay standard JSON Schema; the runtime checks them with its own small validator, and the test extra installs `pytest` and `jsonschema` to prove that validator agrees with an independent implementation. The controller is local and does not start a daemon or contact providers for ordinary commands. Use an external protected operator environment; same-account access is not isolation.
 
 Native PowerShell example (adjust paths):
 
@@ -108,4 +135,35 @@ Generated target artifacts include `.claude/agents/`, `.claude/skills/`, small r
 
 ## 7. Upgrade and rollback
 
-Before upgrading, stop live workers, reconcile all outstanding mutating tool calls and uncertain effects using the old reviewed runtime, and securely back up state. Since 5.1.1 hook call correlation binds mode, session, role and worker; old pending call IDs do not automatically match new hook events. V5.2.0 retains the 5.1.3 easy installer/default-branch policy and adds an executable delivery planner, reusable native staged Workflow, sparse automatic activity hooks and explicit lightweight/governed policy. Strict controller behavior and schema are unchanged; runtime version metadata matches 5.2.0. Migrate old mandatory ledger/routing instructions to the reviewed delivery mode, not by weakening required project or managed controls. See [daily delivery](DELIVERY.md). After reviewing the source, run `git -C "$HOME/agent-framework" pull --ff-only` and then `bash "$HOME/agent-framework/install.sh"` from the target on its approved installation branch (or add `--gui`). The installer prepares a separate versioned runtime; it does not overwrite previous environments. Update/review the project manifest, actual hook interpreter path and local workflow routing. If an earlier bootstrap created a feature branch, inspect and preserve its changes; either deliberately migrate selected reviewed commits under project policy or rerun on the default branch. The installer will not transfer or remove them. Do not mix hook/runtime versions in an active session. Fetch and review source changes independently from target. Migrate selected definitions/policy/schema with a reviewed plan, protected state backup and versioned manifest. The controller does not silently reopen older or altered state as current: use a reviewed fresh state and re-register/reissue compatible verified records as appropriate. V4 definitions are not silently replaced or deleted. Keep authorized project rules; V5 supersedes conflicting bootstrap runtime/eval/design guidance. Requalify affected capability and critical workflows, validate candidate and actual gates. Rollback by reviewed selective revert/restoration and restore trusted state consistently; do not delete the whole `.claude` or override personal/managed settings. See [Usage](USAGE.md). For missing flags, models, MCP or test environment, check actual installed versions and report BLOCKED rather than bypassing controls.
+**Short path.** Stop live workers and reconcile outstanding operations with the runtime they started on, back up trusted state, then from the target on its approved installation branch:
+
+```bash
+bash "$HOME/agent-framework/install.sh" --update      # add --gui for Desktop/Cursor
+```
+
+`--update` fast-forwards the framework checkout and shows the incoming commits; read `CHANGELOG.md` before approving the migration plan. To review the source before it runs, update by hand instead: `git -C "$HOME/agent-framework" pull --ff-only`, review, then `bash "$HOME/agent-framework/install.sh"`. The installer prepares a separate runtime for the new release and plans the project migration; it never overwrites an earlier runtime.
+
+**What the approved migration changes in the project.**
+
+1. Delivery artifacts. The observer hooks in `.claude/settings.local.json` name the interpreter of the runtime that generated them, and `.claude/workflows/team-delivery.js` belongs to a release. `agent-delivery status` reports `UPGRADE_REQUIRED` while an earlier runtime's entries remain. Review the difference, then rerun setup from the new runtime with `--upgrade`:
+
+   ```bash
+   DELIVERY="$HOME/.venvs/agent-team-v5-5.2.1/bin/agent-delivery"
+   "$DELIVERY" setup --project "$PWD" --mode lightweight --upgrade \
+     --workflow-source "$HOME/agent-framework/templates/workflows/team-delivery.js"
+   "$DELIVERY" status --project "$PWD"     # CONFIGURED_NOT_VERIFIED, stale_hook_entries: 0
+   ```
+
+   `--upgrade` replaces exactly this checkout's own generated observer entries and the installed stage workflow, and reports what it replaced. It never changes the delivery policy, permissions, strict controller hooks, hooks of another checkout or a hand-edited entry; those stop setup and need a deliberate edit. Use the same `--mode`, `--governed-impact` and `--native-local-build` values as the installed policy.
+2. Strict controller, where used. The manifest binds the framework version: register a new manifest, regenerate `agentctl hooks` from the new runtime so the hook command names the new interpreter, and requalify affected capability. The controller does not silently reopen older or altered state as current: use a reviewed fresh state and re-register or reissue compatible verified records as appropriate.
+3. Definitions and routing. Migrate selected agent, skill, routing and workflow documents with a reviewed plan; existing approved decisions and authorized project rules stay.
+
+**Release notes that affect an upgrade.**
+
+- 5.2.1: contract timestamps must be RFC 3339 with an offset (`2026-12-11T10:00:00Z`); a record signed with another spelling must be reissued. A path that differs from the listed name of an existing file only by case or Unicode normalization is denied; write scopes and inventories must use the listed spelling. `jsonschema` is no longer a runtime dependency. New states enforce unique record IDs in the store.
+- 5.2.0: adds the delivery planner, the native staged workflow and the sparse activity hooks; migrate old mandatory ledger and routing instructions to the reviewed delivery mode, not by weakening required controls. See [daily delivery](DELIVERY.md).
+- 5.1.1: hook call correlation binds mode, session, role and worker; pending call IDs from an earlier runtime do not match new hook events.
+
+**Rules that always hold.** Do not mix hook or runtime versions in an active session. Fetch and review source changes independently from the target. If an earlier bootstrap created a feature branch, inspect and preserve its changes; either deliberately migrate selected reviewed commits under project policy or rerun on the default branch. The installer will not transfer or remove them. V4 definitions are not silently replaced or deleted. Keep authorized project rules; V5 supersedes conflicting bootstrap runtime, evaluation and design guidance. Requalify affected capability and critical workflows, validate the candidate and the actual gates.
+
+**Rollback.** Earlier runtimes are still installed: restore the previous hook entries and workflow from the project's Git history or backup, restore trusted state consistently, and revert selected definitions by reviewed selective revert. Do not delete the whole `.claude` or override personal or managed settings. See [Usage](USAGE.md) and [troubleshooting](TROUBLESHOOTING.md). For missing flags, models, MCP or test environment, check the actual installed versions and report BLOCKED rather than bypassing controls.

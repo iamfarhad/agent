@@ -1,10 +1,13 @@
 docs/ARCHITECTURE.md
+docs/CLI.md
 docs/DELIVERY.md
 docs/DESIGN.md
 docs/INSTALL.md
 docs/INTERFACES.md
 docs/REVIEW-5.1.1.md
+docs/REVIEW-5.2.1.md
 docs/RUNTIME.md
+docs/TROUBLESHOOTING.md
 docs/USAGE.md
 examples/contracts.schema.json
 examples/policy.example.json

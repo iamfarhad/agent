@@ -1,4 +1,5 @@
 """Provider boundary, restricted real CLI evaluation and opt-in trace interchange."""
+import datetime as dt
 from pathlib import Path
 from typing import Protocol
 import math
@@ -8,6 +9,9 @@ import time
 
 from contracts import validate
 from controller import canonical, digest, file_digest, load_json, read_json, require, GateError
+
+
+EPOCH = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)
 
 
 class ProviderAdapter(Protocol):
@@ -77,7 +81,8 @@ def otlp_logs(traces):
     records = []
     for t in traces:
         attributes = [{"key": k, "value": {"stringValue": str(v)}} for k, v in t.items() if v is not None and k != "at"]
-        records.append({"timeUnixNano": str(int(parse_time(t["at"]).timestamp() * 1_000_000_000)),
+        # Integer arithmetic: a float second count cannot hold nanoseconds exactly.
+        records.append({"timeUnixNano": str((parse_time(t["at"]) - EPOCH) // dt.timedelta(microseconds=1) * 1000),
                         "body": {"stringValue": t["event"]}, "attributes": attributes})
     return {"resourceLogs": [{"resource": {"attributes": [{"key": "service.name", "value": {"stringValue": "agent-team-control"}}]},
                                "scopeLogs": [{"scope": {"name": "agent-team-control"}, "logRecords": records}]}]}

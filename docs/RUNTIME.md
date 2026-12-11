@@ -26,6 +26,29 @@ Windows users can use the native venv/Python CLI for records and WSL for the POS
 
 Official Claude compatibility references: https://code.claude.com/docs/en/hooks (including `agent_type`, `agent_id` and `onFailure: block`), https://code.claude.com/docs/en/sandboxing and https://code.claude.com/docs/en/cli-reference (`--restricted` and supported headless flags). Verify installed version and effective managed settings. The governed hook generator requires Claude Code 2.1.332+ (the version introducing `PreSkillShellCommand`, in addition to earlier fail-closed hooks). It also mediates injected skill shell commands, which must instead run through the normal approved tool path. Confirm the installed CLI and hook behavior; use observe mode until supported. Restricted evaluation flags, including `--no-session-persistence`, must actually be advertised.
 
+## Path, timestamp and identifier rules
+
+These rules hold for every record, scope and tool call. The [command reference](CLI.md) lists the commands; [troubleshooting](TROUBLESHOOTING.md) explains each refusal.
+
+- **One spelling per file.** Paths are project-relative, without `..`, symbolic links or hard links. On a filesystem that ignores letter case or Unicode normalization (default macOS and Windows, some Linux mounts) `.ENV` opens `.env`, so an existing entry is accepted only under the name its directory lists; any other spelling is refused as an alias. Write scopes, inventories and manifests must therefore use the listed spelling.
+- **Deny rules ignore case.** Secret patterns, `.git`, `.agent-framework`, protected roots, `CLAUDE.md`/`AGENTS.md` and registered UI and foundation roots are compared case- and normalization-insensitively on every platform, including for files that do not exist yet. Allow rules (role and task write roots) stay exact, so an unusual spelling fails closed.
+- **Timestamps are RFC 3339 with an offset**: `2026-12-11T10:00:00Z`, `2026-12-11T13:30:00.250+03:30`. A date without time, a time without offset, a space instead of `T` and hour `24` are contract violations at `put` and `validate`, with the same result on every supported Python version.
+- **Identifiers are global.** A record ID is unique across all kinds; a new state enforces this in the store as well as in the controller.
+- **Contract errors name the location and the rule, never the value** (`Contract violation at /sources/0/id: pattern`), so a refused record is not echoed into a transcript. A hook prints no detail at all.
+
+## Hook cost
+
+Claude Code starts one process per hook event, so hook start-up time is paid on every mediated tool call. The runtime keeps that path small: contracts are checked by a standard-library validator, and the signature library, Git subprocess support and operator-only modules load only in the calls that use them. Measured on one developer laptop (Apple silicon, Python 3.14, 40 interleaved runs each, medians, machine under load), against release 5.2.0:
+
+| Hook call | 5.2.0 | 5.2.1 |
+| --- | --- | --- |
+| Controller, observe, `PostToolUse` of a read | 208 ms | 82 ms |
+| Controller, governed, `PreToolUse` of a read | 252 ms | 102 ms |
+| Controller, governed, `PreToolUse` of a search | 241 ms | 94 ms |
+| Delivery observer, `SubagentStart` | 106 ms | 90 ms |
+
+About 30–45 ms of each figure is the Python interpreter starting. A governed write additionally verifies signed approvals and asks Git for the current base. These are measurements of one machine, not a guarantee; measure in the target environment before relying on a number. The delivery observer runs only for dispatch, lifecycle, write, shell and failure events, and its post events are asynchronous, so ordinary reads and searches start no observer process at all.
+
 ## Initialize private state and a policy
 
 Use a trusted operator terminal, not the agent terminal, to create signing keys. Use different keys/authorized people for owner, design, review and other independent authorities where separation is required. The CLI uses encrypted Ed25519 PEM keys, prompts for a passphrase, and prints the public key. Keep private keys outside repository and worker access. Never put secrets into prompts or command arguments.
@@ -98,4 +121,4 @@ Register actual required `system_check` results for profile/runtime/permissions/
 
 ## V5.1.1 operational migration
 
-Use the [review report](REVIEW-5.1.1.md) and [upgrade guide](INSTALL.md#7-upgrade-and-rollback). Stop and reconcile old in-flight calls before switching runtime/hook versions; do not allow an observe callback or a different worker to clear a governed call. Requalify the new framework manifest. Recursive glob path checks and native denies are complementary, not proof of arbitrary recursive search isolation; test real tools, symlink/hardlink behavior, read filters and actual permission precedence. The example policy includes `Skill` and `SubagentHandback` only as names to verify against the installed runtime; do not grant them to unreviewed forked/injected skills or assume they exist. All integer-valued contract fields require actual JSON integer tokens rather than decimal approximations.
+Use the [5.1.1 review report](REVIEW-5.1.1.md), the [5.2.1 review report](REVIEW-5.2.1.md) and [upgrade guide](INSTALL.md#7-upgrade-and-rollback). Stop and reconcile old in-flight calls before switching runtime/hook versions; do not allow an observe callback or a different worker to clear a governed call. Requalify the new framework manifest. Recursive glob path checks and native denies are complementary, not proof of arbitrary recursive search isolation; test real tools, symlink/hardlink behavior, read filters and actual permission precedence. The example policy includes `Skill` and `SubagentHandback` only as names to verify against the installed runtime; do not grant them to unreviewed forked/injected skills or assume they exist. All integer-valued contract fields require actual JSON integer tokens rather than decimal approximations.
